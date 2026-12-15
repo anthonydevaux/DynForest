@@ -261,7 +261,7 @@ plot.dynforestvardepth <- function(x, plot_level = c("predictor","feature"), ...
 
   # checking
   if (!all(plot_level%in%c("predictor","feature"))){
-    stop("Only 'predictor' and 'feature' options are allowed for plot_level argument!")
+    cli_abort("{.arg plot_level} must be {.val predictor} or {.val feature}.")
   }
 
   if (length(plot_level)>1){
@@ -284,7 +284,7 @@ plot.dynforestvardepth <- function(x, plot_level = c("predictor","feature"), ...
     g <- ggplot(depth.df, aes_string(x = "var", y = "id_node")) +
       geom_boxplot(aes_string(fill = "group")) +
       geom_text(data = depth.nbtree, aes_string(x = "var", label = "id_node"),
-                y = max(depth.df$id_node, na.rm = T) - 1) +
+                y = max(depth.df$id_node, na.rm = TRUE) - 1) +
       scale_x_discrete(limits=rev(unique(depth.df$var)[str_order(unique(depth.df$var))])) +
       xlab("Features") +
       ylab("Minimal depth") +
@@ -300,14 +300,14 @@ plot.dynforestvardepth <- function(x, plot_level = c("predictor","feature"), ...
 
   if (plot_level=="predictor"){
 
-    depthVar.df <- aggregate(id_node ~ group + tree, data = depth.df, min, na.rm = T)
+    depthVar.df <- aggregate(id_node ~ group + tree, data = depth.df, min, na.rm = TRUE)
 
     depthVar.nbtree <- aggregate(id_node ~ group, data = depthVar.df, FUN = length)
 
     g <- ggplot(depthVar.df, aes_string(x = "group", y = "id_node")) +
       geom_boxplot(aes_string(fill = "group")) +
       geom_text(data = depthVar.nbtree, aes_string(x = "group", label = "id_node"),
-                y = max(depthVar.df$id_node, na.rm = T) - 1) +
+                y = max(depthVar.df$id_node, na.rm = TRUE) - 1) +
       scale_x_discrete(limits=rev(unique(depthVar.df$group)[str_order(unique(depthVar.df$group))])) +
       xlab("Predictors") +
       ylab("Minimal depth") +
@@ -331,7 +331,7 @@ plot.dynforestvimp <- function(x, PCT = FALSE, ordering = TRUE, ...){
                         vimp = unlist(x$Importance))
 
   if (PCT){
-    vimp.df$vimp <- vimp.df$vimp*100/mean(x$tree_oob_err, na.rm = T) # vimp relative
+    vimp.df$vimp <- vimp.df$vimp*100/mean(x$tree_oob_err, na.rm = TRUE) # vimp relative
   }
 
   if (ordering){
@@ -362,7 +362,7 @@ plot.dynforestgvimp <- function(x, PCT = FALSE, ...){
                         vimp = x$gVIMP)
 
   if (PCT){
-    vimp.df$vimp <- vimp.df$vimp*100/mean(x$tree_oob_err, na.rm = T) # vimp relative
+    vimp.df$vimp <- vimp.df$vimp*100/mean(x$tree_oob_err, na.rm = TRUE) # vimp relative
   }
 
   g <- ggplot(vimp.df) +
@@ -382,15 +382,15 @@ plot.dynforestgvimp <- function(x, PCT = FALSE, ...){
 plot.dynforestpred <- function(x, id = NULL, ...){
 
   if (!methods::is(x,"dynforestpred")){
-    stop("'x' should be a 'dynforestpred' class!")
+    cli_abort("{.arg x} must be a {.cls dynforestpred} object.")
   }
 
   if (is.null(id)){
-    stop("'id' cannot be NULL!")
+    cli_abort("{.arg id} cannot be NULL.")
   }
 
   if (!all(id%in%rownames(x$pred_indiv))){
-    stop("Predictions are not available for some subjects. Please verify the subjects identifiers!")
+    cli_abort("Predictions are not available for some subjects: check the identifiers in {.arg id}.")
   }
 
   data.CIF <- x$pred_indiv

@@ -14,8 +14,8 @@ Fact.partitions <- function(Factor, id){
   L <- vector("list", nrow(P))
 
   for (k in seq_len(nrow(P))){
-    U_courant <- U[which(P[k,]==0)]
-    W <- unlist(lapply(U_courant, function(m) which(Factor==m)))
+    U_group1 <- U[which(P[k,]==0)]
+    W <- unlist(lapply(U_group1, function(m) which(Factor==m)))
     L[[k]] <- id[W]
   }
   return(L)

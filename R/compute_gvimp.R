@@ -4,7 +4,7 @@
 #' @param group A list of groups with the name of the predictors assigned in each group
 #'
 #' @importFrom methods is
-#' @import doRNG
+#' @importFrom stats na.omit
 #'
 #' @return \code{compute_gvimp()} function returns a list with the following elements:\tabular{ll}{
 #'    \code{Inputs} \tab A list of 3 elements: \code{Longitudinal}, \code{Numeric} and \code{Factor}. Each element contains the names of the predictors \cr
@@ -92,132 +92,38 @@ compute_gvimp <- function(dynforest_obj, IBS.min = 0, IBS.max = NULL,
   }
 
   if (is.null(group)){
-    stop("'group' argument cannot be NULL! Please define groups to compute the gVIMP statistic!")
+    cli_abort("{.arg group} cannot be NULL: define the groups of predictors to compute the gVIMP statistic.")
   }
 
   rf <- dynforest_obj
-  Longitudinal <- rf$data$Longitudinal
-  Numeric <- rf$data$Numeric
-  Factor <- rf$data$Factor
-  Y <- rf$data$Y
-  timeVar <- rf$timeVar
-  ntree <- ncol(rf$rf)
   Inputs <- names(rf$Inputs[!sapply(rf$Inputs,is.null)])
 
-  # ncores
-  if (is.null(ncores)==TRUE){
-    ncores <- parallel::detectCores()-1
-  }
+  # One permutation scenario per group, drawn in the main session
+  scenarios <- with_seed(seed, lapply(group, function(g_group) {
+    changes <- list()
+    for (var_group in g_group) {
+      for (input in c("Factor", "Numeric", "Longitudinal")) {
+        X <- rf$data[[input]]$X
+        if (any(Inputs == input) && any(var_group %in% colnames(X))) {
+          changes[[length(changes) + 1]] <- list(
+            input = input, column = var_group,
+            values = permute_column(X[, var_group], input)
+          )
+        }
+      }
+    }
+    changes
+  }))
 
-  ##############################
+  # OOB error of each tree on original data (first column) and permuted data
+  err <- with_ncores(ncores, {
+    oob_error_scenarios(rf, c(list(list()), unname(scenarios)),
+                        IBS.min = IBS.min, IBS.max = IBS.max)
+  })
+  tree_oob_err <- err[, 1]
 
-  pbapply::pboptions(type="none")
-
-  cl <- parallel::makeCluster(ncores)
-  doParallel::registerDoParallel(cl)
-
-  pck <- .packages()
-  dir0 <- find.package()
-  dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-  parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-  parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
-
-  tree_oob_err <- pbsapply(1:ntree,
-                           FUN=function(i){OOB.tree(rf$rf[,i], Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor, Y = Y,
-                                                    timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)},cl=cl)
-
-  parallel::stopCluster(cl)
-
-  # tree_oob_err <- rep(NA, ntree)
-  # for (i in 1:ntree){
-  #   tree_oob_err[i] = OOB.tree(rf$rf[,i], Longitudinal=Longitudinal,Numeric=Numeric,Factor = Factor, Y=Y,
-  #                        timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
-  # }
-
-  #####################
-
-  gVIMP <- vector("numeric", length(group))
+  gVIMP <- apply(err[, -1, drop = FALSE], 2, function(e) mean(e - tree_oob_err))
   names(gVIMP) <- names(group)
-
-  set.seed(seed) # set seed for permutation
-
-  for (g in 1:length(group)){
-
-    g_group <- group[[g]]
-
-    Factor.perm <- Numeric.perm <- Longitudinal.perm <- NULL
-
-    for (Input in Inputs){ # Duplicate Inputs for permutation
-
-      assign(paste0(Input,".perm"), get(Input))
-
-    }
-
-    for (p in 1:length(g_group)){
-
-      var_group <- g_group[p]
-
-      # Factor permutation
-      if (any(Inputs=="Factor")){
-        if (any(var_group%in%colnames(Factor$X))){
-          Factor.perm$X[, var_group] <- sample(Factor$X[, var_group])
-        }
-      }
-
-      # Numeric permutation
-      if (any(Inputs=="Numeric")){
-        if (any(var_group%in%colnames(Numeric$X))){
-          Numeric.perm$X[, var_group] <- sample(Numeric$X[, var_group])
-        }
-      }
-
-      # Longitudinal permutation
-      if (any(Inputs=="Longitudinal")){
-        if (any(var_group%in%colnames(Longitudinal$X))){
-          Longitudinal.perm$X[, var_group] <- sample(x = na.omit(Longitudinal$X[, var_group]),
-                                                     size = length(Longitudinal$X[, var_group]),
-                                                     replace = TRUE) # avoid NA issue with permut
-        }
-      }
-
-    }
-
-    k <- NULL
-
-    cl <- parallel::makeCluster(ncores)
-    doParallel::registerDoParallel(cl)
-
-    pck <- .packages()
-    dir0 <- find.package()
-    dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-    parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-    parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
-
-    res <- foreach::foreach(k=1:ntree,
-                            .combine = "c", .options.RNG = seed) %dorng% {
-
-      # res <- vector("numeric", ntree)
-      # for (k in 1:ntree){
-
-      return(OOB.tree(rf$rf[,k], Longitudinal = Longitudinal.perm,
-                      Numeric = Numeric.perm,
-                      Factor = Factor.perm, Y,
-                      timeVar = timeVar,
-                      IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause))
-
-      # res[k] <- OOB.tree(rf$rf[,k], Longitudinal = Longitudinal.perm,
-      #                    Numeric = Numeric.perm,
-      #                    Factor = Factor.perm, Y,
-      #                    timeVar = timeVar,
-      #                    IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
-
-    }
-
-    parallel::stopCluster(cl)
-
-    gVIMP[g] <- mean(res - tree_oob_err)
-
-  }
 
   out <- list(Inputs = dynforest_obj$Inputs,
               group = group,

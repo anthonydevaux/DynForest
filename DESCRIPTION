@@ -18,17 +18,19 @@ Description: Based on random forest principle, 'DynForest' is able to include
     methodology is fully described for a survival outcome in: 
     Devaux, Helmer, Genuer & Proust-Lima (2023) 
     <doi: 10.1177/09622802231206477>.
-Imports: DescTools, cli, cmprsk, doParallel, doRNG, foreach, ggplot2, lcmm, methods, 
-    pbapply, pec, prodlim, stringr, survival, zoo
+Imports: DescTools, cli, cmprsk, future (>= 1.33.0), future.apply (>= 1.11.0), ggplot2, lcmm, methods,
+    pec, prodlim, progressr, stringr, survival
 Depends: R (>= 4.4.0)
 License: LGPL (>= 3)
 LazyData: true
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
 URL: https://github.com/anthonydevaux/DynForest
 BugReports: https://github.com/anthonydevaux/DynForest/issues
 Suggests: 
     knitr,
-    rmarkdown
+    rmarkdown,
+    testthat (>= 3.0.0)
 VignetteBuilder: knitr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.0.0

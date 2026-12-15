@@ -109,7 +109,7 @@ checking <- function(dynforest_obj = NULL,
       ))
     }
 
-    if (!all(sapply(subset(timeData, select = -c(get(idVar), get(timeVar))),
+    if (!all(sapply(drop_columns(timeData, c(idVar, timeVar)),
                     class)%in%c("numeric","integer"))){
       cli_abort(c(
         "Time-dependent predictors in {.var timeVar} must be numeric or integer"

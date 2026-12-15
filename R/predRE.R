@@ -32,12 +32,16 @@ predRE <- function(model, formula, data){
   Y <- model.matrix(reformulate(as.character(formula$fixed)[2], intercept = FALSE),
                     dataNA) # outcome
 
-  bi <- matrix(NA, nrow = length(unique(data$id)), ncol = ncol(B),
-               dimnames = list(unique(data$id), colnames(Z)))
+  ids <- unique(data$id)
+  bi <- matrix(NA, nrow = length(ids), ncol = ncol(B),
+               dimnames = list(ids, colnames(Z)))
 
-  for (id in unique(data$id)){
+  # rows of each subject among the complete observations
+  rows_by_id <- split(seq_len(nrow(dataNA)), factor(dataNA$id, levels = ids))
 
-    row.id <- which(dataNA$id==id)
+  for (k in seq_along(ids)){
+
+    row.id <- rows_by_id[[k]]
     Zi <- Z[row.id, , drop = FALSE]
     Xi <- X[row.id, ]
     Yi <- Y[row.id, ]
@@ -45,7 +49,7 @@ predRE <- function(model, formula, data){
     b <- tryCatch(B%*%t(Zi)%*%solve(Vi)%*%(Yi-Xi%*%beta),
                   error = function(e) return(rep(NA, ncol(B)))) # solve issue
 
-    bi[rownames(bi)==id,] <- b
+    bi[k,] <- b
 
   }
 

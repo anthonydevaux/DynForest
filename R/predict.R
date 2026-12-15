@@ -9,7 +9,6 @@
 #'
 #' @param ... Optional parameters to be passed to the low level function
 #'
-#' @import stringr
 #' @importFrom methods is
 #'
 #' @return Return the outcome of interest for the new subjects: matrix of probability of event of interest in survival mode, average value in regression mode and most likely value in classification mode
@@ -93,33 +92,14 @@ predict.dynforest <- function(object,
     ))
   }
 
-  # fix issue with tibble data
-  if (!is.null(timeData)){
-    timeData <- as.data.frame(timeData)
-  }
-
-  # fix issue with tibble data
-  if (!is.null(fixedData)){
-    fixedData <- as.data.frame(fixedData)
-  }
+  # tibbles are converted to data frames
+  if (!is.null(timeData)) timeData <- as.data.frame(timeData)
+  if (!is.null(fixedData)) fixedData <- as.data.frame(fixedData)
 
   # checking function
   checking(dynforest_obj = object,
            timeData = timeData, fixedData = fixedData,
            idVar = idVar, timeVar = timeVar)
-
-  # checking landmark/horizon times
-  # CPL 2025/04
-  # if (object$type=="surv"){
-
-
-    # if (is.null(t0)){
-    #   cli_abort(c(
-    #     "{.var t0} can't be NULL"
-    #   ))
-    # }
-
-  # }
 
   # Select data before landmark time
   if (is.null(timeData)==FALSE){
@@ -128,15 +108,13 @@ predict.dynforest <- function(object,
     }
   }
 
-  #####################
-  # Handle missing data
-
-  Inputs <- NULL
+  # Handle missing data: keep the subjects with at least one measurement of
+  # each marker and complete time-fixed data
+  ids_by_input <- list()
 
   if (!is.null(timeData)){
 
-    timeData_id_noNA_list <- lapply(colnames(subset(timeData,
-                                                    select = -c(get(idVar),get(timeVar)))),
+    timeData_id_noNA_list <- lapply(setdiff(colnames(timeData), c(idVar, timeVar)),
                                     FUN = function(x){
                                       df <- timeData[,c(idVar,x)]
                                       colnames(df) <- c("ID","var")
@@ -155,7 +133,7 @@ predict.dynforest <- function(object,
       ))
     }
 
-    Inputs <- c(Inputs, "timeData")
+    ids_by_input$timeData <- unique(timeData[,idVar])
   }
 
   if (!is.null(fixedData)){
@@ -166,57 +144,27 @@ predict.dynforest <- function(object,
       fixedData <- fixedData[-fixedData_na_row,]
     }
 
-    Inputs <- c(Inputs, "fixedData")
+    ids_by_input$fixedData <- unique(fixedData[,idVar])
   }
 
-  # all idnoNA
-  idnoNA <- Reduce(intersect, lapply(Inputs, FUN = function(x) return(unique(get(x)[,idVar]))))
+  idnoNA <- Reduce(intersect, ids_by_input)
 
-  # Keep id with noNA
+  # Predictors of the subjects with complete data
   if (!is.null(timeData)){
     timeData <- timeData[which(timeData[,idVar]%in%idnoNA),]
+    Longitudinal <- longitudinal_input(timeData, idVar, timeVar,
+                                       model = object$Longitudinal.model)
   }
 
   if (!is.null(fixedData)){
     fixedData <- fixedData[which(fixedData[,idVar]%in%idnoNA),]
+    fixed <- fixed_inputs(fixedData, idVar)
+    Numeric <- fixed$Numeric
+    Factor <- fixed$Factor
   }
 
-  #####################
-
-  # Inputs
-  if (!is.null(timeData)){
-    Longitudinal <- list(type = "Longitudinal",
-                         X = subset(timeData, select = -c(get(idVar), get(timeVar))),
-                         id = timeData[,idVar],
-                         time = timeData[,timeVar],
-                         model = object$Longitudinal.model)
-  }
-
-  if (!is.null(fixedData)){
-
-    var_fact <- sapply(subset(fixedData, select = -get(idVar)),
-                       FUN = function(x) inherits(x, c("character","factor")))
-
-    var_num <- sapply(subset(fixedData, select = -get(idVar)),
-                      FUN = function(x) inherits(x, c("numeric","integer")))
-
-    if (length(var_fact[which(var_fact==T)])>0){
-      Factor <- list(type = "Factor",
-                     X = subset(fixedData, select = names(var_fact[which(var_fact==T)])),
-                     id = fixedData[,idVar])
-    }
-
-    if (length(var_num[which(var_num==T)])>0){
-      Numeric <- list(type = "Numeric",
-                      X = subset(fixedData, select = names(var_num[which(var_num==T)])),
-                      id = fixedData[,idVar])
-    }
-
-  }
-
-  #####################
-
-  Id.pred <- as.integer(idnoNA)
+  # identifiers are kept as they are (numeric or character)
+  Id.pred <- idnoNA
 
   if (object$type=="surv"){
 

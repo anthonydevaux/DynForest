@@ -14,15 +14,17 @@
 #' @param minsplit (Only with survival outcome) Minimal number of events required to split the node. Cannot be smaller than 2.
 #' @param nsplit_option A character indicates how the values are chosen to build the two groups for the splitting rule (only for continuous predictors). Values are chosen using deciles (\code{nsplit_option}="quantile") or randomly (\code{nsplit_option}="sample"). Default value is "quantile".
 #' @param cause (Only with competing events) Number indicates the event of interest.
-#' @param ncores Number of cores used to grow trees in parallel. Default value is the number of cores of the computer-1.
-#' @param seed Seed to replicate results
-#' @param verbose A logical controlling the function progress. Default is \code{TRUE}
+#' @param ncores Number of cores used to grow trees in parallel. If `NULL` (default), the parallel backend set with `future::plan()` is used or, when no backend has been set, all available cores but one (`future::availableCores(omit = 1)`). Results do not depend on the number of cores.
+#' @param seed Seed to replicate results. An independent random number stream (L'Ecuyer-CMRG) is derived from `seed` for each tree. The random number generator of the R session is left untouched.
+#' @param verbose A logical controlling the function progress. Default is \code{TRUE}. The progress bar is provided by the `progressr` package and can be customised with `progressr::handlers()`.
 #'
-#' @import stringr
-#' @import foreach
-#' @import doParallel
-#' @import parallel
-#' @import pbapply
+#' @section Parallel computation:
+#' Computations rely on the `future` framework. Instead of `ncores`, any
+#' backend can be selected with `future::plan()` (e.g. `plan(multisession)`
+#' on a laptop, `plan(cluster)` for several machines, or a `future.batchtools`
+#' backend on an HPC scheduler) before calling the function with
+#' `ncores = NULL`.
+#'
 #' @import survival
 #' @import stats
 #' @import utils
@@ -120,22 +122,12 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
                       seed = 1234,
                       verbose = TRUE){
 
-  debut <- Sys.time()
+  start_time <- Sys.time()
 
-  # fix issue with tibble data
-  if (!is.null(timeData)){
-    timeData <- as.data.frame(timeData)
-  }
-
-  # fix issue with tibble data
-  if (!is.null(fixedData)){
-    fixedData <- as.data.frame(fixedData)
-  }
-
-  # fix issue with tibble data
-  if (!is.null(Y$Y)){
-    Y$Y <- as.data.frame(Y$Y)
-  }
+  # tibbles are converted to data frames
+  if (!is.null(timeData)) timeData <- as.data.frame(timeData)
+  if (!is.null(fixedData)) fixedData <- as.data.frame(fixedData)
+  if (!is.null(Y$Y)) Y$Y <- as.data.frame(Y$Y)
 
   if (is.null(mtry)){
     mtry <- round(sqrt(ifelse(!is.null(timeData), ncol(timeData)-2, 0) +
@@ -148,64 +140,30 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
            ntree = ntree, mtry = mtry, nodesize = nodesize, minsplit = minsplit,
            cause = cause)
 
-  # Inputs
+  # Predictors, sorted by subject (and time)
+  Longitudinal <- Numeric <- Factor <- NULL
+
   if (!is.null(timeData)){
     timeData <- timeData[order(timeData[,idVar], timeData[,timeVar]), c(idVar, timeVar, names(timeVarModel))]
-    Longitudinal <- list(type = "Longitudinal",
-                         X = subset(timeData, select = -c(get(idVar), get(timeVar))),
-                         id = timeData[,idVar],
-                         time = timeData[,timeVar],
-                         model = timeVarModel)
-  }else{
-    Longitudinal <- NULL
+    Longitudinal <- longitudinal_input(timeData, idVar, timeVar, model = timeVarModel)
   }
 
   if (!is.null(fixedData)){
-
     fixedData <- fixedData[order(fixedData[,idVar]),]
+    fixed <- fixed_inputs(fixedData, idVar)
+    Numeric <- fixed$Numeric
+    Factor <- fixed$Factor
 
-    var_fact <- sapply(subset(fixedData, select = -get(idVar)),
-                       FUN = function(x) inherits(x, c("character","factor")))
-
-    var_num <- sapply(subset(fixedData, select = -get(idVar)),
-                      FUN = function(x) inherits(x, c("numeric","integer")))
-
-    if (length(var_fact[which(var_fact==T)])>0){
-      Factor <- list(type = "Factor",
-                     X = subset(fixedData, select = names(var_fact[which(var_fact==T)])),
-                     id = fixedData[,idVar])
-
-      num_cat <- apply(Factor$X, 2, FUN = function(x) {
-        return(length(unique(x)))
-      })
-
-      var_cat_over10 <- names(num_cat)[which(num_cat>10)]
-
-      if (length(var_cat_over10)>0){
-        stop("'dynforest' function cannot actually support more than 10 categories for factor predictors! Please fix the following factor predictors: ",
-             paste(var_cat_over10, collapse = " / "))
+    if (!is.null(Factor)) {
+      n_categories <- vapply(Factor$X, function(x) length(unique(x)), integer(1))
+      over_10 <- names(n_categories)[n_categories > 10]
+      if (length(over_10) > 0) {
+        cli_abort(c(
+          "Factor predictors cannot have more than 10 categories.",
+          "x" = "Too many categories in {.var {over_10}}."
+        ))
       }
-
-    }else{
-      Factor <- NULL
     }
-
-    if (length(var_num[which(var_num==T)])>0){
-      Numeric <- list(type = "Numeric",
-                      X = subset(fixedData, select = names(var_num[which(var_num==T)])),
-                      id = fixedData[,idVar])
-    }else{
-      Numeric <- NULL
-    }
-
-  }else{
-    Numeric <- NULL
-    Factor <- NULL
-  }
-
-  Inputs <- c(Longitudinal$type, Numeric$type, Factor$type)
-  for (k in 1:length(Inputs)){
-    str_sub(Inputs[k],1,1) <- str_to_upper(str_sub(Inputs[k],1,1))
   }
 
   # Outcome
@@ -226,50 +184,37 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
       Y$comp <- FALSE
     }
   }else{
-    Y$Y <- subset(Y$Y, select = -get(idVar), drop = TRUE)
+    Y$Y <- Y$Y[, setdiff(names(Y$Y), idVar)]
   }
 
-  if (Y$type=="factor"){
-    Ylevels <- unique(Y$Y)
-  }else{
-    Ylevels <- NULL
-  }
+  Ylevels <- if (Y$type == "factor") unique(Y$Y) else NULL
 
-  # number of predictors
-  nvar <- sum(sapply(Inputs, FUN = function(x) ncol(get(x)$X)))
+  # Grow the trees
+  rf <- with_ncores(ncores, {
+    ncores <- n_workers()
+    rf_shape_para(Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor,
+                  timeVar = timeVar, Y = Y,
+                  mtry = mtry, ntree = ntree,
+                  nsplit_option = nsplit_option,
+                  nodesize = nodesize, minsplit = minsplit,
+                  cause = cause, seed = seed, verbose = verbose)
+  })
 
-  # ncores
-  if (is.null(ncores)==TRUE){
-    ncores <- parallel::detectCores()-1
-  }
-
-  ######### DynTree #########
-
-  rf <-  rf_shape_para(Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor,
-                       timeVar = timeVar, Y = Y,
-                       mtry = mtry, ntree = ntree, ncores = ncores,
-                       nsplit_option = nsplit_option,
-                       nodesize = nodesize, minsplit = minsplit,
-                       cause = cause, seed = seed, verbose = verbose)
-
-  rf <- list(type=Y$type, rf=rf)
-
-  ###########################
+  data <- list(Longitudinal = Longitudinal, Factor = Factor, Numeric = Numeric, Y = Y)
+  Inputs <- list(Longitudinal = names(Longitudinal$X), Numeric = names(Numeric$X),
+                 Factor = names(Factor$X))
 
   if (Y$type == "surv"){
-    out <- list(data = list(Longitudinal = Longitudinal, Factor = Factor, Numeric = Numeric, Y = Y),
-                rf = rf$rf, type = rf$type, timeVar = timeVar, times = sort(unique(c(0,Y$Y[,1]))), cause = cause, causes = causes,
-                Inputs = list(Longitudinal = names(Longitudinal$X), Numeric = names(Numeric$X), Factor = names(Factor$X)),
-                Longitudinal.model = Longitudinal$model, param = list(mtry = mtry, nodesize = nodesize,
-                                                                      minsplit = minsplit, ntree = ntree),
-                ncores = ncores, comput.time = Sys.time() - debut)
+    out <- list(data = data, rf = rf, type = Y$type, timeVar = timeVar,
+                times = sort(unique(c(0,Y$Y[,1]))), cause = cause, causes = causes,
+                Inputs = Inputs, Longitudinal.model = Longitudinal$model,
+                param = list(mtry = mtry, nodesize = nodesize, minsplit = minsplit, ntree = ntree),
+                ncores = ncores, comput.time = Sys.time() - start_time)
   }else{
-    out <- list(data = list(Longitudinal = Longitudinal, Factor = Factor, Numeric = Numeric, Y = Y),
-                rf = rf$rf, type = rf$type, timeVar = timeVar, levels = Ylevels,
-                Inputs = list(Longitudinal = names(Longitudinal$X), Numeric = names(Numeric$X), Factor = names(Factor$X)),
-                Longitudinal.model = Longitudinal$model, param = list(mtry = mtry, nodesize = nodesize,
-                                                                      minsplit = NULL, ntree = ntree),
-                ncores = ncores, comput.time = Sys.time() - debut)
+    out <- list(data = data, rf = rf, type = Y$type, timeVar = timeVar, levels = Ylevels,
+                Inputs = Inputs, Longitudinal.model = Longitudinal$model,
+                param = list(mtry = mtry, nodesize = nodesize, minsplit = NULL, ntree = ntree),
+                ncores = ncores, comput.time = Sys.time() - start_time)
   }
 
   class(out) <- c("dynforest")

@@ -109,15 +109,11 @@ compute_ooberror <- function(dynforest_obj,
   Y <- rf$data$Y
   ntree <- ncol(rf$rf)
 
-  # ncores
-  if (is.null(ncores)==TRUE){
-    ncores <- parallel::detectCores()-1
-  }
-
   # Internal function to compute the OOB error for each subject
-  oob.err <- OOB.rfshape(rf, Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor, Y = Y,
-                         timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause,
-                         ncores = ncores)
+  oob.err <- with_ncores(ncores, {
+    OOB.rfshape(rf, Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor, Y = Y,
+                timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
+  })
 
   out <- dynforest_obj
   out$oob.err <- oob.err$err

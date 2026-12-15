@@ -69,7 +69,7 @@ Arguments `ntree`, `mtry`, `nodesize` and `minsplit` are the hyperparameters of 
 
 For survival outcome, argument `cause` indicates the event the interest. Argument `nsplit_option` indicates the method to build the two groups of individuals at each node. By default, we build the groups according to deciles (`quantile` option) but they could be built according to random values (`sample` option).
 
-Argument `ncores` indicates the number of cores used to grow the trees in parallel mode. By default, we set the number of cores of the computer minus 1. Argument `seed` specifies the random seed. It can be fixed to replicate the results. Argument `verbose` allows to display a progression bar during the execution of the function.
+Argument `ncores` indicates the number of cores used to grow the trees in parallel mode. Parallel computation relies on the `future` framework: with `ncores = NULL` (default), the backend chosen by the user with `future::plan()` is used (e.g. several machines or an HPC scheduler) or, if none was chosen, all available cores but one. Argument `seed` specifies the random seed. It can be fixed to replicate the results: one independent random number stream is derived from `seed` for each tree, so the results do not depend on the number of cores. Argument `verbose` allows to display a progression bar during the execution of the function.
 
 
 

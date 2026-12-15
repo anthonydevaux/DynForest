@@ -13,7 +13,7 @@ compute_ooberror(dynforest_obj, IBS.min = 0, IBS.max = NULL, ncores = NULL)
 
 \item{IBS.max}{(Only with survival outcome) Maximal time to compute the Integrated Brier Score. Default value is set to the maximal time-to-event found.}
 
-\item{ncores}{Number of cores used to grow trees in parallel. Default value is the number of cores of the computer-1.}
+\item{ncores}{Number of cores used for parallel computation. If \code{NULL} (default), the parallel backend set with \code{future::plan()} is used or, when no backend has been set, all available cores but one (\code{future::availableCores(omit = 1)}). Results do not depend on the number of cores.}
 }
 \value{
 \code{compute_ooberror()} function return a list with the following elements:\tabular{ll}{

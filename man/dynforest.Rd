@@ -47,11 +47,11 @@ dynforest(
 
 \item{nsplit_option}{A character indicates how the values are chosen to build the two groups for the splitting rule (only for continuous predictors). Values are chosen using deciles (\code{nsplit_option}="quantile") or randomly (\code{nsplit_option}="sample"). Default value is "quantile".}
 
-\item{ncores}{Number of cores used to grow trees in parallel. Default value is the number of cores of the computer-1.}
+\item{ncores}{Number of cores used to grow trees in parallel. If \code{NULL} (default), the parallel backend set with \code{future::plan()} is used or, when no backend has been set, all available cores but one (\code{future::availableCores(omit = 1)}). Results do not depend on the number of cores.}
 
-\item{seed}{Seed to replicate results}
+\item{seed}{Seed to replicate results. An independent random number stream (L'Ecuyer-CMRG) is derived from \code{seed} for each tree. The random number generator of the R session is left untouched.}
 
-\item{verbose}{A logical controlling the function progress. Default is \code{TRUE}}
+\item{verbose}{A logical controlling the function progress. Default is \code{TRUE}. The progress bar is provided by the \code{progressr} package and can be customised with \code{progressr::handlers()}.}
 }
 \value{
 dynforest function returns a list with the following elements:\tabular{ll}{
@@ -88,6 +88,15 @@ FUTUR IMPLEMENTATIONS:
 \item Functional data analysis
 }
 }
+\section{Parallel computation}{
+
+Computations rely on the \code{future} framework. Instead of \code{ncores}, any
+backend can be selected with \code{future::plan()} (e.g. \code{plan(multisession)}
+on a laptop, \code{plan(cluster)} for several machines, or a \code{future.batchtools}
+backend on an HPC scheduler) before calling the function with
+\code{ncores = NULL}.
+}
+
 \examples{
 \donttest{
 data(pbc2)

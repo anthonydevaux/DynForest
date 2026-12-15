@@ -14,190 +14,179 @@
 #' @keywords internal
 #' @noRd
 var_split_long <- function(X, Y, timeVar = NULL, nsplit_option = "quantile",
-                           cause = 1, nodesize = 1, init = NULL){
+                           cause = 1, nodesize = 1, init = NULL) {
 
-  X_ncol <- ncol(X$X)
-  all_imp_var <- split_var <- vector("list", X_ncol)
-  impur_var <- rep(Inf, X_ncol)
-  Pure <- FALSE
-  model_param <- list()
-  threshold_var <- var_sum <- rep(NA, X_ncol)
+  n_markers <- ncol(X$X)
+  best_by_marker <- vector("list", n_markers)
+  best_feature <- rep(NA_integer_, n_markers)
+  model_param <- vector("list", n_markers)
   conv_issue <- NULL
 
-  for (i in 1:X_ncol){
+  # subjects are identified by their position among the subjects of the node
+  # (works whatever the type of the identifiers)
+  node_ids <- unique(Y$id)
 
-    colnames_X_i <- colnames(X$X)[i]
+  for (i in seq_len(n_markers)) {
 
-    fixed_var <- all.vars(X$model[[i]]$fixed)
-    random_var <- all.vars(X$model[[i]]$random)
-    model_var <- unique(c(fixed_var,random_var))
+    marker <- colnames(X$X)[i]
+    model <- X$model[[i]]
+    model_var <- unique(c(all.vars(model$fixed), all.vars(model$random)))
 
-    # compute features from mixed model
-    data_model <- data.frame(id = as.numeric(X$id), time = X$time, X$X[,, drop = FALSE])
-    colnames(data_model)[which(colnames(data_model)=="time")] <- timeVar
-    data_model <- data_model[,c("id", model_var)]
+    data_model <- data.frame(id = match(X$id, node_ids), time = X$time,
+                             X$X[, , drop = FALSE])
+    colnames(data_model)[which(colnames(data_model) == "time")] <- timeVar
+    data_model <- data_model[, c("id", model_var)]
 
-    if (is.null(init[[colnames_X_i]][[1]])){
-      init[[colnames_X_i]][[1]] <- NA
+    if (is.null(init[[marker]][[1]])) {
+      init[[marker]][[1]] <- NA
     }
 
-    # Mixed model with initial values for parameters ?
-    if (!is.na(init[[colnames_X_i]][[1]])){
+    fit <- fit_node_model(model, data_model, init = init[[marker]])
 
-      model_output <- tryCatch(
-        hlme(fixed = X$model[[i]]$fixed,
-             random = X$model[[i]]$random,
-             subject = "id", data = data_model,
-             B = init[[colnames_X_i]],
-             maxiter = 100,
-             verbose = FALSE),
-        error = function(e){ return(NULL) })
-
-      if (is.null(model_output)){ # can occurred with Cholesky matrix inversion
-
-        model_output <- tryCatch(hlme(fixed = X$model[[i]]$fixed,
-                                      random = X$model[[i]]$random,
-                                      subject = "id", data = data_model,
-                                      maxiter = 100,
-                                      verbose = FALSE),
-                                 error = function(e){ return(NULL) })
-
-      }
-
-    }else{
-
-      model_output <- tryCatch(hlme(fixed = X$model[[i]]$fixed,
-                                    random = X$model[[i]]$random,
-                                    subject = "id", data = data_model,
-                                    maxiter = 100,
-                                    verbose = FALSE),
-                               error = function(e){ return(NULL) })
-
+    if (is.null(fit) || fit$gconv[1] > 1e-04 || fit$gconv[2] > 1e-04) {
+      conv_issue <- c(conv_issue, marker) # estimation error or no convergence
+      next
     }
 
-    if (is.null(model_output)){ # hlme error
-      conv_issue <- c(conv_issue, colnames_X_i)
-      next()
-    }
+    init[[marker]] <- fit$best
+    model_param[[i]] <- node_model_param(fit)
 
-    if (model_output$gconv[1]>1e-04 | model_output$gconv[2]>1e-04){ # convergence issue
-      conv_issue <- c(conv_issue, colnames_X_i)
-      next()
-    }
+    # Random effects of the subjects of the node (NA when they cannot be
+    # computed), one column per random effect
+    re <- fit$predRE
+    RE <- as.data.frame(matrix(NA_real_, nrow = length(node_ids), ncol = ncol(re) - 1,
+                               dimnames = list(NULL, colnames(re)[-1])))
+    RE[re$id, ] <- re[, -1]
 
-    init[[colnames_X_i]] <- model_output$best
+    # Scale of each random effect on the marker, to detect degenerate ones
+    re_scale <- random_effect_scale(model$random, data_model, ncol(RE))
+    sigma <- abs(utils::tail(fit$best, n = 1)) # residual standard error
 
-    model_param[[i]] <- list(beta = model_output$best[(model_output$N[1]+1):model_output$N[2]],
-                             varcov = model_output$best[(model_output$N[1]+model_output$N[2]+1):
-                                                          (model_output$N[1]+model_output$N[2]+model_output$N[3])],
-                             stderr = tail(model_output$best, n = 1),
-                             idea0 = model_output$idea0)
-
-    # Random-effect dataframe with NA for subjects where RE cannot be computed
-    RE <- merge(unique(Y$id), model_output$predRE, all.x = T, by.x = "x", by.y = "id")[,-1]
-
-    ###########################
-
-    # Other features to compute?
-
-    ###########################
-
-    data_summaries <- RE
-
-    mtry2 <- ncol(data_summaries) # How many features do we draw?
-    #mtry_sum <- sample(1:ncol(data_summaries), mtry2)
-    mtry_sum <- seq(ncol(data_summaries))
-
-    impur_sum <- rep(Inf, mtry2)
-    all_imp_sum <- lapply(seq(mtry2), FUN = function(x) list(Inf, Inf))
-    split_sum <- vector("list", mtry2)
-    split_sum_threholds <- rep(NA, mtry2)
-
-    for (i_sum in mtry_sum){
-
-      if (!all(is.na(data_summaries[,i_sum]))){
-
-        nsplit <- ifelse(length(unique(na.omit(data_summaries[,i_sum])))>10,
-                         10, length(unique(na.omit(data_summaries[,i_sum]))))
-
-        if (nsplit>1) {
-
-          if (nsplit>2){
-            if (nsplit_option == "quantile"){
-              split_threholds <- unique(quantile(data_summaries[,i_sum], probs = seq(0,1,1/nsplit),
-                                                 na.rm = T)[-c(1,nsplit+1)])
-            }
-            if (nsplit_option == "sample"){
-              split_threholds <- unique(sample(data_summaries[,i_sum], nsplit))
-            }
-          }else{
-            split_threholds <- mean(unique(data_summaries[,i_sum]))
-          }
-
-          # remove partition according to nodesize criteria
-          group_length <- lapply(split_threholds, FUN = function(x){
-            table(data_summaries[,i_sum]<=x)
-          })
-
-          split_nodesize_ok <- unlist(lapply(group_length, FUN = function(x) !any(x<nodesize)))
-          split_threholds <- split_threholds[split_nodesize_ok]
-          split_threholds_length <- length(split_threholds)
-
-          if (split_threholds_length>0){ # could happened with tie values
-
-            # Find best feature partition
-            split_sum_list <- lapply(seq(split_threholds_length), FUN = function(x){
-
-              split <- ifelse(data_summaries[,i_sum]<=split_threholds[x],1,2)
-
-              if ((length(unique(split))>1)&(all(table(split)>=nodesize))){
-                # Evaluate the partition
-                impur_res <- impurity_split(Y, split, cause = cause)
-
-                impur <- impur_res$impur
-                imp_list <- impur_res$imp_list
-              }else{
-                impur <- Inf
-                imp_list <- list(Inf, Inf)
-              }
-
-              return(list(split = split, impur = impur, imp_list = imp_list))
-
-            })
-
-            partition_sum_impur <- unlist(lapply(split_sum_list, function(x) return(x$impur)))
-
-            if (any(partition_sum_impur!=Inf)){
-              best_part_sum_nsplit <- which.min(partition_sum_impur)
-              split_sum[[i_sum]] <- split_sum_list[[best_part_sum_nsplit]]$split
-              impur_sum[i_sum] <- split_sum_list[[best_part_sum_nsplit]]$impur
-              all_imp_sum[[i_sum]] <- split_sum_list[[best_part_sum_nsplit]]$imp_list
-              split_sum_threholds[i_sum] <- split_threholds[best_part_sum_nsplit]
-            }
-          }
-        }
+    best_by_feature <- vector("list", ncol(RE))
+    for (k in seq_len(ncol(RE))) {
+      if (!all(is.na(RE[, k])) &&
+          !is_degenerate_feature(RE[, k], re_scale[k], sigma)) {
+        best_by_feature[k] <- list(best_threshold(RE[, k], Y,
+                                                  nsplit_option = nsplit_option,
+                                                  cause = cause, nodesize = nodesize))
       }
     }
 
-    if (any(impur_sum!=Inf)){
-      best_part_sum <- which.min(impur_sum)
-      var_sum[i] <- mtry_sum[best_part_sum]
-      split_var[[i]] <- split_sum[[best_part_sum]]
-      impur_var[i] <- impur_sum[best_part_sum]
-      all_imp_var[[i]] <- all_imp_sum[[best_part_sum]]
-      threshold_var[i] <- split_sum_threholds[best_part_sum]
+    best <- select_best_split(best_by_feature)
+    if (!best$Pure) {
+      best_feature[i] <- best$variable
+      best_by_marker[[i]] <- list(split = best$split, impur = best$impur,
+                                  imp_list = best$impur_list,
+                                  threshold = best$threshold)
     }
-
   }
 
-  if (all(impur_var==Inf)){
-    return(list(Pure=TRUE))
+  out <- select_best_split(best_by_marker, variable_summary = best_feature)
+  if (out$Pure) {
+    return(out)
   }
 
-  var_split <- which.min(impur_var)
+  c(out, list(model_param = list(model_param[[out$variable]]),
+              conv_issue = conv_issue, init = init))
+}
 
-  return(list(split = split_var[[var_split]], impur = min(impur_var), impur_list = all_imp_var[[var_split]],
-              variable = var_split, variable_summary = var_sum[var_split], threshold = threshold_var[var_split],
-              model_param = list(model_param[[var_split]]), conv_issue = conv_issue,
-              init = init, Pure = Pure))
+#' Fit the mixed model of a marker at a node
+#'
+#' The model is first estimated from the initial values `init` (estimates of
+#' the parent node), then from the default initial values of `lcmm::hlme()`
+#' if this fails (e.g. Cholesky decomposition issue).
+#'
+#' @param model List with the `fixed` and `random` formulas.
+#' @param data Data of the subjects of the node (`id` column).
+#' @param init Initial values, or a list whose first element is `NA`.
+#'
+#' @return The `hlme` object, or `NULL` if the estimation failed.
+#'
+#' @keywords internal
+#' @noRd
+fit_node_model <- function(model, data, init) {
+
+  fit <- function(B = NULL) {
+    tryCatch(
+      if (is.null(B)) {
+        hlme(fixed = model$fixed, random = model$random, subject = "id",
+             data = data, maxiter = 100, verbose = FALSE)
+      } else {
+        hlme(fixed = model$fixed, random = model$random, subject = "id",
+             data = data, B = B, maxiter = 100, verbose = FALSE)
+      },
+      error = function(e) NULL
+    )
+  }
+
+  out <- NULL
+  if (!is.na(init[[1]])) {
+    out <- fit(init)
+  }
+  if (is.null(out)) {
+    out <- fit()
+  }
+  out
+}
+
+#' Parameters of a node mixed model needed to compute random effects
+#'
+#' @param fit An `hlme` object.
+#'
+#' @return A list with the fixed effects (`beta`), the variance-covariance
+#'   parameters of the random effects (`varcov`), the residual standard error
+#'   (`stderr`) and the indicator of random effects (`idea0`).
+#'
+#' @keywords internal
+#' @noRd
+node_model_param <- function(fit) {
+  n <- fit$N
+  list(beta = fit$best[(n[1] + 1):n[2]],
+       varcov = fit$best[(n[1] + n[2] + 1):(n[1] + n[2] + n[3])],
+       stderr = utils::tail(fit$best, n = 1),
+       idea0 = fit$idea0)
+}
+
+#' Scale of each random effect on the marker
+#'
+#' Root mean square of each column of the random-effect design matrix, so
+#' that `sd(b_k) * scale_k` is the typical contribution of random effect `k`
+#' to the marker, whatever the time unit (e.g. for a random slope).
+#'
+#' @param random Formula of the random part of the mixed model.
+#' @param data Data used to fit the mixed model.
+#' @param n_re Number of random effects.
+#'
+#' @keywords internal
+#' @noRd
+random_effect_scale <- function(random, data, n_re) {
+  Z <- tryCatch(stats::model.matrix(random, data), error = function(e) NULL)
+  if (is.null(Z) || ncol(Z) != n_re) {
+    return(rep(1, n_re))
+  }
+  sqrt(colMeans(Z^2))
+}
+
+#' Is a random-effect feature numerically constant?
+#'
+#' When the variance of a random effect is estimated at (nearly) zero, all
+#' subjects get the same random effect up to floating-point noise. Splitting
+#' on such a feature would split on noise, so it is not a candidate. The
+#' feature is considered degenerate when its contribution to the marker is
+#' negligible compared with the residual error:
+#' `sd(x) * scale <= sqrt(.Machine$double.eps) * sigma`.
+#'
+#' @param x Values of the feature (random effects of the subjects).
+#' @param scale Scale of the random effect on the marker
+#'   (see `random_effect_scale()`).
+#' @param sigma Residual standard error of the mixed model.
+#'
+#' @keywords internal
+#' @noRd
+is_degenerate_feature <- function(x, scale, sigma) {
+  spread <- stats::sd(x, na.rm = TRUE)
+  if (is.na(spread)) {
+    return(TRUE)
+  }
+  spread * scale <= sqrt(.Machine$double.eps) * sigma
 }

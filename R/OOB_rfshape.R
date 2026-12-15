@@ -9,31 +9,39 @@
 #' @param IBS.min (Only with survival outcome) Minimal time to compute the Integrated Brier Score. Default value is set to 0.
 #' @param IBS.max (Only with survival outcome) Maximal time to compute the Integrated Brier Score. Default value is set to the maximal time-to-event found.
 #' @param cause (Only with competing events) Number indicates the event of interest.
-#' @param ncores Number of cores used to grow trees in parallel. Default value is the number of cores of the computer-1.
 #'
-#' @import stringr
 #' @import pec
-#' @import parallel
-#' @import doParallel
 #'
 #' @keywords internal
 #' @noRd
 OOB.rfshape <- function(rf, Longitudinal = NULL, Numeric = NULL, Factor = NULL, Y,
-                        timeVar = NULL, IBS.min = 0, IBS.max = NULL, cause = 1,
-                        ncores = NULL){
+                        timeVar = NULL, IBS.min = 0, IBS.max = NULL, cause = 1){
 
-  comb <- function(x, ...) {
-    mapply(rbind,x,...,SIMPLIFY=FALSE)
+  inputs <- list(Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor)
+  ntree <- ncol(rf$rf)
+
+  # Leaf reached by each subject of `ids` in each tree where it is out-of-bag
+  # (one row per tree, one column per subject, NA when in-bag). Each tree
+  # drops down all its out-of-bag subjects at once.
+  oob_leaves <- function(ids, time_max = NULL) {
+    leaves <- parallel_lapply(seq_len(ntree), function(t) {
+      tree <- rf$rf[,t]
+      out <- rep(NA_real_, length(ids))
+      oob <- which(!ids %in% tree$boot)
+      if (length(oob) > 0) {
+        out[oob] <- predict_leaves(tree, inputs, ids[oob], timeVar = timeVar,
+                                   time_max = time_max)
+      }
+      out
+    })
+    do.call(rbind, leaves)
   }
 
-  Inputs <- c(Longitudinal$type, Numeric$type, Factor$type)
-
-  err <- rep(NA,length(unique(Y$id)))
-
-  i <- NULL
-  Longitudinal_courant <- NULL
-  Numeric_courant <- NULL
-  Factor_courant <- NULL
+  # Prediction of a tree for a leaf (numeric and factor outcomes)
+  leaf_value <- function(t, leaf) {
+    leaf_chr <- as.character(leaf)
+    ifelse(!is.null(rf$rf[,t]$Y_pred[[leaf_chr]]), rf$rf[,t]$Y_pred[[leaf_chr]], NA)
+  }
 
   if (Y$type=="surv"){
 
@@ -62,78 +70,30 @@ OOB.rfshape <- function(rf, Longitudinal = NULL, Numeric = NULL, Factor = NULL, 
 
     OOB_IBS <- sort(Y.surv$id[which(Y.surv$time.event>=IBS.min)])
 
-    cl <- parallel::makeCluster(ncores)
-    doParallel::registerDoParallel(cl)
+    # with IBS.min > 0, only measurements until IBS.min are used
+    leaves <- oob_leaves(OOB_IBS, time_max = if (IBS.min == 0) NULL else IBS.min)
 
-    pck <- .packages()
-    dir0 <- find.package()
-    dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-    parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-    parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
-
-    res.oob <- foreach(i=1:length(OOB_IBS),
-                       .combine='comb', .multicombine = TRUE
-                       #,.packages = c("pec", "prodlim")
-    ) %dopar%
-      {
-
-        # for (i in 1:length(OOB_IBS)){
+    res.oob <- lapply(seq_along(OOB_IBS), function(i) {
 
         indiv <- OOB_IBS[i]
         w_y <- which(Y$id==indiv)
 
-        if (is.element("Longitudinal",Inputs)==TRUE){
-          if (IBS.min==0){
-            w_XLongitudinal <- which(Longitudinal$id==indiv) # all measurements until IBS.min
+        pred.mat <- matrix(NA, nrow = ntree, ncol = length(allTimes_IBS))
+
+        for (t in which(!is.na(leaves[,i]))){
+
+          pred_node_chr <- as.character(leaves[t,i])
+
+          if (IBS.min == 0){
+            pi_t <- leaf_cif(rf$rf[,t], pred_node_chr, cause, length(allTimes))[which(allTimes%in%allTimes_IBS)]
+            pred.mat[t,] <- pi_t
           }else{
-            w_XLongitudinal <- which(Longitudinal$id==indiv&Longitudinal$time<=IBS.min) # only measurements until IBS.min
-          }
-
-          Longitudinal_courant <- list(type="Longitudinal", X=Longitudinal$X[w_XLongitudinal,, drop=FALSE], id=Longitudinal$id[w_XLongitudinal], time=Longitudinal$time[w_XLongitudinal],
-                                       model=Longitudinal$model)
-        }
-
-        if (is.element("Numeric",Inputs)==TRUE){
-          w_XNumeric <- which(Numeric$id==indiv)
-          Numeric_courant <- list(type="Numeric", X=Numeric$X[w_XNumeric,, drop=FALSE], id=Numeric$id[w_XNumeric])
-        }
-
-        if (is.element("Factor",Inputs)==TRUE){
-          w_XFactor <- which(Factor$id==indiv)
-          Factor_courant <- list(type="Factor", X=Factor$X[w_XFactor,, drop=FALSE], id=Factor$id[w_XFactor])
-        }
-
-        pred.mat <- matrix(NA, nrow = ncol(rf$rf), ncol = length(allTimes_IBS))
-
-        for (t in 1:ncol(rf$rf)){
-
-          BOOT <- rf$rf[,t]$boot
-          oob <- setdiff(Y$id,BOOT)
-          if (is.element(indiv, oob)== TRUE){
-
-            pred_node <- tryCatch(pred.MMT(rf$rf[,t], Longitudinal = Longitudinal_courant,
-                                           Numeric = Numeric_courant, Factor = Factor_courant,
-                                           timeVar = timeVar),
-                                  error = function(e) return(NA))
-
-            pred_node_chr <- as.character(pred_node)
-
-            if (is.na(pred_node_chr)){
-              pred.mat[t,] <- NA
-            }else{
-              if (IBS.min == 0){
-                pi_t <- rf$rf[,t]$Y_pred[[pred_node_chr]][[as.character(cause)]]$traj[which(allTimes%in%allTimes_IBS)]
-                pred.mat[t,] <- pi_t
-              }else{
-                pi_t <- rf$rf[,t]$Y_pred[[pred_node_chr]][[as.character(cause)]]$traj[which(allTimes%in%allTimes_IBS)] # pi(t)
-                pi_s <- rf$rf[,t]$Y_pred[[pred_node_chr]][[as.character(cause)]]$traj[sum(allTimes<IBS.min)] # pi(s)
-                s_s <- 1 - sum(unlist(lapply(rf$rf[,t]$Y_pred[[pred_node_chr]], FUN = function(x){
-                  return(x$traj[sum(allTimes<IBS.min)])
-                }))) # s(s)
-                pred.mat[t,] <- (pi_t - pi_s)/s_s # P(S<T<S+t|T>S)
-              }
-            }
-
+            pi_t <- leaf_cif(rf$rf[,t], pred_node_chr, cause, length(allTimes))[which(allTimes%in%allTimes_IBS)] # pi(t)
+            pi_s <- leaf_cif(rf$rf[,t], pred_node_chr, cause, length(allTimes))[sum(allTimes<IBS.min)] # pi(s)
+            s_s <- 1 - sum(unlist(lapply(rf$rf[,t]$Y_pred[[pred_node_chr]], FUN = function(x){
+              return(x$traj[sum(allTimes<IBS.min)])
+            }))) # s(s)
+            pred.mat[t,] <- (pi_t - pi_s)/s_s # P(S<T<S+t|T>S)
           }
         }
 
@@ -155,152 +115,38 @@ OOB.rfshape <- function(rf, Longitudinal = NULL, Numeric = NULL, Factor = NULL, 
         err <- pec::ibs(pec.res, start = IBS.min, times = max(allTimes_IBS))[1] # IBS
 
         return(list(err=err,oob.pred=oob.pred))
-      }
+      })
 
-    parallel::stopCluster(cl)
-
-    return(list(err = as.vector(res.oob$err), oob.pred = res.oob$oob.pred))
+    return(list(err = as.vector(do.call(rbind, lapply(res.oob, `[[`, "err"))),
+                oob.pred = do.call(rbind, lapply(res.oob, `[[`, "oob.pred"))))
   }
 
-  if (Y$type=="numeric"){
+  # Numeric and factor outcomes
+  leaves <- oob_leaves(Y$id)
 
-    cl <- parallel::makeCluster(ncores)
-    doParallel::registerDoParallel(cl)
+  res.oob <- lapply(seq_along(Y$id), function(i) {
 
-    pck <- .packages()
-    dir0 <- find.package()
-    dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-    parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-    parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
+    w_y <- which(Y$id==Y$id[i])
+    tree_preds <- rep(NA, ntree)
+    for (t in which(!is.na(leaves[,i]))){
+      tree_preds[t] <- leaf_value(t, leaves[t,i])
+    }
 
-    res.oob <- foreach(i=1:length(Y$id),
-                       .combine='comb', .multicombine = TRUE
-                       #,.packages = c("pec", "prodlim")
-    ) %dopar%
-      {
+    if (all(is.na(tree_preds))){
+      return(list(err = NA, oob.pred = NA))
+    }
 
-      #for (i in 1:length(Y$id)){
-        indiv <- Y$id[i]
-        w_y <- which(Y$id==indiv)
-        pred_courant <- rep(NA, ncol(rf$rf))
-        for (t in 1:ncol(rf$rf)){
-          BOOT <- rf$rf[,t]$boot
-          oob <- setdiff(unique(Y$id),BOOT)
-          if (is.element(indiv, oob)== TRUE){
+    if (Y$type=="numeric"){
+      oob.pred <- mean(tree_preds, na.rm = TRUE)
+      err <- (oob.pred-Y$Y[w_y])^2
+    }else{
+      oob.pred <- names(which.max(table(tree_preds)))
+      err <- 1*(oob.pred!=Y$Y[w_y])
+    }
 
-            if (is.element("Longitudinal",Inputs)==TRUE){
-              w_XLongitudinal <- which(Longitudinal$id== indiv)
-              Longitudinal_courant <- list(type="Longitudinal", X=Longitudinal$X[w_XLongitudinal,, drop=FALSE], id=Longitudinal$id[w_XLongitudinal], time=Longitudinal$time[w_XLongitudinal],
-                                           model=Longitudinal$model)
-            }
+    return(list(err = err, oob.pred = oob.pred))
+  })
 
-            if (is.element("Numeric",Inputs)==TRUE){
-              w_XNumeric <- which(Numeric$id== indiv)
-              Numeric_courant <- list(type="Numeric", X=Numeric$X[w_XNumeric,, drop=FALSE], id=Numeric$id[w_XNumeric])
-            }
-
-            if (is.element("Factor",Inputs)==TRUE){
-              w_XFactor <- which(Factor$id== indiv)
-              Factor_courant <- list(type="Factor", X=Factor$X[w_XFactor,, drop=FALSE], id=Factor$id[w_XFactor])
-            }
-
-            pred_node <- tryCatch(pred.MMT(rf$rf[,t], Longitudinal = Longitudinal_courant,
-                                           Numeric = Numeric_courant, Factor = Factor_courant,
-                                           timeVar = timeVar),
-                                  error = function(e) return(NA))
-
-            pred_node_chr <- as.character(pred_node)
-
-            pred_courant[t] <- ifelse(!is.null(rf$rf[,t]$Y_pred[[pred_node_chr]]),
-                                      rf$rf[,t]$Y_pred[[pred_node_chr]], NA)
-          }
-        }
-        if (all(is.na(pred_courant))){
-          oob.pred <- NA
-          err <- NA
-        }else{
-          oob.pred <- mean(pred_courant, na.rm = T)
-          err <- (oob.pred-Y$Y[w_y])^2
-        }
-
-        return(list(err = err, oob.pred = oob.pred))
-      }
-
-    parallel::stopCluster(cl)
-
-    return(list(err = as.vector(res.oob$err), oob.pred = res.oob$oob.pred[,1]))
-  }
-
-  if (Y$type=="factor"){
-
-    cl <- parallel::makeCluster(ncores)
-    doParallel::registerDoParallel(cl)
-
-    pck <- .packages()
-    dir0 <- find.package()
-    dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-    parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-    parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
-
-    res.oob <- foreach(i=1:length(Y$id),
-                       .combine='comb', .multicombine = TRUE
-                       #,.packages = c("pec", "prodlim")
-    ) %dopar%
-      {
-      #res.oob <- list()
-      #for (i in 1:length(Y$id)){
-
-        indiv <- Y$id[i]
-        w_y <- which(Y$id==indiv)
-        pred_courant <- rep(NA, ncol(rf$rf))
-        for (t in 1:ncol(rf$rf)){
-          BOOT <- rf$rf[,t]$boot
-          oob <- setdiff(unique(Y$id),BOOT)
-          if (is.element(indiv, oob)== TRUE){
-
-            if (is.element("Longitudinal",Inputs)==TRUE){
-              w_XLongitudinal <- which(Longitudinal$id== indiv)
-              Longitudinal_courant <- list(type="Longitudinal", X=Longitudinal$X[w_XLongitudinal,, drop=FALSE], id=Longitudinal$id[w_XLongitudinal], time=Longitudinal$time[w_XLongitudinal],
-                                           model=Longitudinal$model)
-            }
-
-            if (is.element("Numeric",Inputs)==TRUE){
-              w_XNumeric <- which(Numeric$id== indiv)
-              Numeric_courant <- list(type="Numeric", X=Numeric$X[w_XNumeric,, drop=FALSE], id=Numeric$id[w_XNumeric])
-            }
-
-            if (is.element("Factor",Inputs)==TRUE){
-              w_XFactor <- which(Factor$id== indiv)
-              Factor_courant <- list(type="Factor", X=Factor$X[w_XFactor,, drop=FALSE], id=Factor$id[w_XFactor])
-            }
-
-            pred_node <- tryCatch(pred.MMT(rf$rf[,t], Longitudinal = Longitudinal_courant,
-                                           Numeric = Numeric_courant, Factor = Factor_courant,
-                                           timeVar = timeVar),
-                                  error = function(e) return(NA))
-
-            pred_node_chr <- as.character(pred_node)
-
-            pred_courant[t] <- ifelse(!is.null(rf$rf[,t]$Y_pred[[pred_node_chr]]),
-                                      rf$rf[,t]$Y_pred[[pred_node_chr]], NA)
-
-          }
-        }
-
-        if (all(is.na(pred_courant))){
-          oob.pred <- NA
-          err <- NA
-        }else{
-          oob.pred <- names(which.max(table(pred_courant)))
-          err <- 1*(oob.pred!=Y$Y[w_y])
-        }
-        return(list(err = err, oob.pred = oob.pred))
-        #res.oob[[i]] <- c(err, oob.pred)
-      }
-
-    parallel::stopCluster(cl)
-
-    return(list(err = as.vector(res.oob$err), oob.pred = res.oob$oob.pred[,1]))
-  }
-
+  list(err = as.vector(do.call(rbind, lapply(res.oob, `[[`, "err"))),
+       oob.pred = do.call(rbind, lapply(res.oob, `[[`, "oob.pred"))[,1])
 }

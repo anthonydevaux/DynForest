@@ -1,3 +1,54 @@
+# DynForest (development version)
+
+## Breaking changes
+
+*   Random number generation now uses one independent L'Ecuyer-CMRG stream per
+    tree, derived from `seed`. Results are reproducible whatever the number of
+    cores, but forests grown with a given `seed` differ from those of
+    previous versions. `seed = 0` no longer gives identical trees.
+
+## Parallel computation
+
+*   Parallel computation now relies on the `future` framework (`future.apply`)
+    instead of `parallel`/`doParallel`/`foreach`/`doRNG`/`pbapply`. Any
+    `future::plan()` can be used (several machines, HPC schedulers...).
+*   `ncores = NULL` (default) uses the backend set with `future::plan()`, or
+    all available cores but one (`future::availableCores(omit = 1)`, which
+    respects scheduler limits) when no backend has been set.
+*   `compute_vimp()` and `compute_gvimp()` now evaluate all (predictor x tree)
+    combinations in a single parallel call, so all cores are used whatever
+    the number of predictors.
+*   Worker processes are always shut down, even when an error occurs.
+*   The progress bar of `dynforest()` is now provided by `progressr`.
+
+## Bug fixes
+
+*   `compute_ooberror()` failed, and `compute_vimp()`/`compute_gvimp()` computed
+    an invalid error, when an out-of-bag subject fell in a leaf without any
+    event of the cause of interest. The cumulative incidence of that cause is
+    now 0 in such leaves, as in `predict()`.
+*   Subjects whose value equals a split threshold are now sent to the same
+    child node as when the tree was grown (left child, `x <= threshold`).
+    Previously, `predict()`, `compute_ooberror()`, `compute_vimp()` and
+    `compute_gvimp()` used `x < threshold`, and thresholds were rounded to 15
+    significant digits, so such subjects could reach another leaf. This
+    changes results slightly, mainly with `nsplit_option = "sample"`.
+*   Random effects whose variance is estimated at (nearly) zero at a node are
+    no longer candidate splitting features: all subjects then have the same
+    random effect up to floating-point noise, and the tree used to split on
+    that noise.
+*   `dynforest()` failed with mixed models including a single random effect
+    (e.g. `random = ~ 1`).
+
+## Minor changes
+
+*   DynForest functions no longer modify the random number generator state of
+    the R session.
+*   Trees no longer store a copy of the outcome, making `dynforest` objects
+    smaller and faster to send to parallel workers.
+*   Added a regression test suite (`tests/testthat`, run with
+    `Rscript dev/run_tests.R`).
+
 # DynForest 1.2.1
 
 ## Minor changes

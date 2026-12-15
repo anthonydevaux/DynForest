@@ -19,9 +19,9 @@ compute_vimp(
 
 \item{IBS.max}{(Only with survival outcome) Maximal time to compute the Integrated Brier Score. Default value is set to the maximal time-to-event found.}
 
-\item{ncores}{Number of cores used to grow trees in parallel. Default value is the number of cores of the computer-1.}
+\item{ncores}{Number of cores used for parallel computation. If \code{NULL} (default), the parallel backend set with \code{future::plan()} is used or, when no backend has been set, all available cores but one (\code{future::availableCores(omit = 1)}). Results do not depend on the number of cores.}
 
-\item{seed}{Seed to replicate results}
+\item{seed}{Seed used to draw the permutations, to replicate results. The random number generator of the R session is left untouched.}
 }
 \value{
 \code{compute_vimp()} function returns a list with the following elements:\tabular{ll}{

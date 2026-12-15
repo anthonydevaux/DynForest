@@ -122,20 +122,20 @@ summary.dynforest <- function(object, ...){
   cat(paste0("\t","Average depth per tree: ",
              round(mean(apply(object$rf, 2, FUN = function(x){
                mean(x$V_split$depth[which(x$V_split$type=="Leaf")])}),
-               na.rm = T),2)),"\n")
+               na.rm = TRUE),2)),"\n")
   cat(paste0("\t","Average number of leaves per tree: ",
              round(mean(apply(object$rf, 2, FUN = function(x){
                length(x$V_split$type[which(x$V_split$type=="Leaf")])}),
-               na.rm = T),2)),"\n")
+               na.rm = TRUE),2)),"\n")
   cat(paste0("\t","Average number of subjects per leaf: ",
              round(mean(apply(object$rf, 2, FUN = function(x){
                mean(x$V_split$N[which(x$V_split$type=="Leaf")])}),
-               na.rm = T),2)),"\n")
+               na.rm = TRUE),2)),"\n")
   if (type%in%c("survival (competing risk)","survival")){
     cat(paste0("\t","Average number of events of interest per leaf: ",
                round(mean(apply(object$rf, 2, FUN = function(x){
                  mean(x$V_split$Nevent[which(x$V_split$type=="Leaf")])}),
-                 na.rm = T),2)),"\n")
+                 na.rm = TRUE),2)),"\n")
   }
 
   cat("----------------","\n")
@@ -211,27 +211,27 @@ summary.dynforestoob <- function(object, ...){
   cat(paste0("\t","Average depth per tree: ",
              round(mean(apply(object$rf, 2, FUN = function(x){
                mean(x$V_split$depth[which(x$V_split$type=="Leaf")])}),
-               na.rm = T),2)),"\n")
+               na.rm = TRUE),2)),"\n")
   cat(paste0("\t","Average number of leaves per tree: ",
              round(mean(apply(object$rf, 2, FUN = function(x){
                length(x$V_split$type[which(x$V_split$type=="Leaf")])}),
-               na.rm = T),2)),"\n")
+               na.rm = TRUE),2)),"\n")
   cat(paste0("\t","Average number of subjects per leaf: ",
              round(mean(apply(object$rf, 2, FUN = function(x){
                mean(x$V_split$N[which(x$V_split$type=="Leaf")])}),
-               na.rm = T),2)),"\n")
+               na.rm = TRUE),2)),"\n")
   if (type%in%c("survival (competing risk)","survival")){
     cat(paste0("\t","Average number of events of interest per leaf: ",
                round(mean(apply(object$rf, 2, FUN = function(x){
                  mean(x$V_split$Nevent[which(x$V_split$type=="Leaf")])}),
-                 na.rm = T),2)),"\n")
+                 na.rm = TRUE),2)),"\n")
   }
 
   cat("----------------","\n")
 
   # out-of-bag error
   cat(paste0("Out-of-bag error based on ", oob.type),"\n")
-  cat(paste0("\t","Out-of-bag error: ", round(mean(object$oob.err, na.rm = T), 4)), "\n")
+  cat(paste0("\t","Out-of-bag error: ", round(mean(object$oob.err, na.rm = TRUE), 4)), "\n")
   cat("----------------","\n")
 
   # computation time

@@ -3,11 +3,11 @@
 #' @param dynforest_obj dynforest_obj \code{dynforest} object
 #' @param IBS.min (Only with survival outcome) Minimal time to compute the Integrated Brier Score. Default value is set to 0.
 #' @param IBS.max (Only with survival outcome) Maximal time to compute the Integrated Brier Score. Default value is set to the maximal time-to-event found.
-#' @param ncores Number of cores used to grow trees in parallel. Default value is the number of cores of the computer-1.
-#' @param seed Seed to replicate results
+#' @param ncores Number of cores used for parallel computation. If `NULL` (default), the parallel backend set with `future::plan()` is used or, when no backend has been set, all available cores but one (`future::availableCores(omit = 1)`). Results do not depend on the number of cores.
+#' @param seed Seed used to draw the permutations, to replicate results. The random number generator of the R session is left untouched.
 #'
 #' @importFrom methods is
-#' @import doRNG
+#' @importFrom stats na.omit
 #'
 #' @return \code{compute_vimp()} function returns a list with the following elements:\tabular{ll}{
 #'    \code{Inputs} \tab A list of 3 elements: \code{Longitudinal}, \code{Numeric} and \code{Factor}. Each element contains the names of the predictors \cr
@@ -91,159 +91,41 @@ compute_vimp <- function(dynforest_obj, IBS.min = 0, IBS.max = NULL,
   }
 
   rf <- dynforest_obj
-  Longitudinal <- rf$data$Longitudinal
-  Numeric <- rf$data$Numeric
-  Factor <- rf$data$Factor
-  Y <- rf$data$Y
-  timeVar <- rf$timeVar
-  ntree <- ncol(rf$rf)
   Inputs <- names(rf$Inputs[!sapply(rf$Inputs,is.null)])
 
-  # ncores
-  if (is.null(ncores)==TRUE){
-    ncores <- parallel::detectCores()-1
-  }
-
-  ##############################
-
-  pbapply::pboptions(type="none")
-
-  cl <- parallel::makeCluster(ncores)
-  doParallel::registerDoParallel(cl)
-
-  pck <- .packages()
-  dir0 <- find.package()
-  dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-  parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-  parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
-
-  tree_oob_err <- pbsapply(1:ntree,
-                     FUN=function(i){OOB.tree(rf$rf[,i], Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor, Y = Y,
-                                              timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)},cl=cl)
-
-  parallel::stopCluster(cl)
-
-  # tree_oob_err <- rep(NA, ntree)
-  # for (i in 1:ntree){
-  #   tree_oob_err[i] = OOB.tree(rf$rf[,i], Longitudinal=Longitudinal,Numeric=Numeric,Factor = Factor, Y=Y,
-  #                        IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
-  # }
-
-  #####################
-
-  Longitudinal.perm <- Longitudinal
-  Numeric.perm <- Numeric
-  Factor.perm <- Factor
-
-  p <- NULL
-  Importance.Longitudinal <- NULL
-  Importance.Numeric <- NULL
-  Importance.Factor <- NULL
-
-  if (is.element("Longitudinal",Inputs)==TRUE){
-
-    Longitudinal.err <- matrix(NA, ntree, ncol(Longitudinal$X))
-
-    cl <- parallel::makeCluster(ncores)
-    doParallel::registerDoParallel(cl)
-
-    pck <- .packages()
-    dir0 <- find.package()
-    dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-    parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-    parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
-
-    Importance.Longitudinal <- foreach::foreach(p=1:ncol(Longitudinal$X),
-                                         .combine = "c", .options.RNG = seed) %dorng% {
-    # for (p in 1:ncol(Longitudinal$X)){
-
-    Longitudinal.perm$X[,p] <- sample(x = na.omit(Longitudinal$X[,p]),
-                                      size = length(Longitudinal$X[,p]),
-                                      replace = TRUE) # avoid NA issue with permut
-
-      for (k in 1:ntree){
-
-        Longitudinal.err[k,p] <- OOB.tree(rf$rf[,k], Longitudinal = Longitudinal.perm, Numeric = Numeric, Factor = Factor, Y,
-                                          timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
-
+  # One permutation scenario per predictor: list(input, column, values).
+  # Permutations are drawn in the main session so that results do not depend
+  # on the parallel backend.
+  scenarios <- list()
+  with_seed(seed, {
+    for (input in intersect(c("Longitudinal", "Numeric", "Factor"), Inputs)) {
+      X <- rf$data[[input]]$X
+      for (p in seq_len(ncol(X))) {
+        scenarios[[length(scenarios) + 1]] <- list(
+          list(input = input, column = p,
+               values = permute_column(X[, p], input))
+        )
       }
-      Longitudinal.perm$X[,p] <- Longitudinal$X[,p]
-      res <- mean(Longitudinal.err[,p]- tree_oob_err)
     }
+  })
+  scenario_input <- vapply(scenarios, function(s) s[[1]]$input, character(1))
 
-    parallel::stopCluster(cl)
+  # OOB error of each tree on original data (first column) and permuted data
+  err <- with_ncores(ncores, {
+    oob_error_scenarios(rf, c(list(list()), scenarios),
+                        IBS.min = IBS.min, IBS.max = IBS.max)
+  })
+  tree_oob_err <- err[, 1]
+  vimp <- apply(err[, -1, drop = FALSE], 2, function(e) mean(e - tree_oob_err))
 
+  importance_of <- function(input) {
+    if (!is.element(input, Inputs)) return(NULL)
+    as.vector(vimp[scenario_input == input])
   }
 
-
-  if (is.element("Numeric",Inputs)==TRUE){
-
-    Numeric.err <- matrix(NA, ntree, dim(Numeric$X)[2])
-
-    cl <- parallel::makeCluster(ncores)
-    doParallel::registerDoParallel(cl)
-
-    pck <- .packages()
-    dir0 <- find.package()
-    dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-    parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-    parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
-
-    Importance.Numeric <- foreach::foreach(p=1:ncol(Numeric$X),
-                                          .combine = "c", .options.RNG = seed) %dorng% {
-
-
-    Numeric.perm$X[,p] <- sample(Numeric$X[,p])
-
-    # for (p in 1:ncol(Numeric$X)){
-      for (k in 1:ntree){
-
-        Numeric.err[k,p] <- OOB.tree(rf$rf[,k], Longitudinal = Longitudinal, Numeric = Numeric.perm, Factor = Factor, Y,
-                                     timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
-
-      }
-      Numeric.perm$X[,p] <- Numeric$X[,p]
-      res <- mean(Numeric.err[,p]- tree_oob_err)
-    }
-
-    parallel::stopCluster(cl)
-  }
-
-  if (is.element("Factor",Inputs)==TRUE){
-
-    Factor.err <- matrix(NA, ntree, dim(Factor$X)[2])
-
-    cl <- parallel::makeCluster(ncores)
-    doParallel::registerDoParallel(cl)
-
-    pck <- .packages()
-    dir0 <- find.package()
-    dir <- sapply(1:length(pck),function(k){gsub(pck[k],"",dir0[k])})
-    parallel::clusterExport(cl,list("pck","dir"),envir=environment())
-    parallel::clusterEvalQ(cl,sapply(1:length(pck),function(k){require(pck[k],lib.loc=dir[k],character.only=TRUE)}))
-
-    Importance.Factor <- foreach::foreach(p=1:ncol(Factor$X),
-                                          .combine = "c", .options.RNG = seed) %dorng% {
-
-    Factor.perm$X[,p] <- sample(Factor$X[,p])
-
-    #for (p in 1:ncol(Factor$X)){
-
-      for (k in 1:ntree){
-
-        Factor.err[k,p] <- OOB.tree(rf$rf[,k], Longitudinal=Longitudinal, Numeric = Numeric, Factor=Factor.perm , Y,
-                                    timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
-
-      }
-
-      Factor.perm$X[,p] <- Factor$X[,p]
-      res <- mean(Factor.err[,p]- tree_oob_err)
-    }
-
-    parallel::stopCluster(cl)
-  }
-
-  Importance <- list(Longitudinal=as.vector(Importance.Longitudinal), Numeric=as.vector(Importance.Numeric), Factor=as.vector(Importance.Factor))
+  Importance <- list(Longitudinal = importance_of("Longitudinal"),
+                     Numeric = importance_of("Numeric"),
+                     Factor = importance_of("Factor"))
 
   out <- list(Inputs = dynforest_obj$Inputs,
               Importance = Importance,
