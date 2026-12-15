@@ -145,8 +145,9 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
   if (!is.null(Y$Y)) Y$Y <- as.data.frame(Y$Y)
 
   if (is.null(mtry)) {
-    mtry <- round(sqrt(ifelse(!is.null(timeData), ncol(timeData) - 2, 0) +
-      ifelse(!is.null(fixedData), ncol(fixedData) - 1, 0)))
+    n_time_dep <- if (!is.null(timeData)) ncol(timeData) - 2 else 0
+    n_fixed <- if (!is.null(fixedData)) ncol(fixedData) - 1 else 0
+    mtry <- round(sqrt(n_time_dep + n_fixed))
   }
 
   # checking function

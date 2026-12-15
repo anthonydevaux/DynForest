@@ -28,11 +28,9 @@ best_threshold <- function(x, Y, nsplit_option = "quantile", cause = 1,
   }
 
   if (nsplit > 2) {
+    probs <- seq(0, 1, 1 / nsplit)[-c(1, nsplit + 1)]
     thresholds <- switch(nsplit_option,
-      quantile = unique(stats::quantile(x,
-        probs = seq(0, 1, 1 / nsplit),
-        na.rm = TRUE
-      )[-c(1, nsplit + 1)]),
+      quantile = unique(stats::quantile(x, probs = probs, na.rm = TRUE)),
       sample = unique(sample(x, nsplit)),
       cli_abort("{.arg nsplit_option} must be {.val quantile} or {.val sample}.")
     )

@@ -22,7 +22,7 @@ var_split_factor <- function(X, Y, cause = 1, nodesize = 1) {
         split <- rep(2, length(X$id))
         split[which(X$id %in% L[[x]])] <- 1
 
-        if ((length(unique(split)) > 1) & (all(table(split) >= nodesize))) {
+        if (length(unique(split)) > 1 && all(table(split) >= nodesize)) {
           # Evaluate the partition
           impur_res <- impurity_split(Y, split, cause = cause)
 

@@ -13,7 +13,7 @@ getParamMM <- function(current_node, markers, params) {
   params[[starting_node_chr]] <- rep(list(NA), length(markers))
   names(params[[starting_node_chr]]) <- markers
 
-  while (current_node > 1 & length(markers) > 0) { # get initial values from upper nodes
+  while (current_node > 1 && length(markers) > 0) { # get initial values from upper nodes
     current_node <- current_node %/% 2
     current_node_chr <- as.character(current_node)
 

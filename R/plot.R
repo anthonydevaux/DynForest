@@ -216,12 +216,12 @@ plot.dynforest <- function(x, tree = NULL, nodes = NULL, id = NULL, max_tree = N
 
   if (!is.null(id)) {
     nodes <- apply(x$rf, 2, FUN = function(y) {
-      leaf_tree <- y$leaves[which(y$idY == id)]
+      y$leaves[which(y$idY == id)]
     })
 
     data.CIF.plot <- NULL
 
-    for (tree_id in seq(length(nodes))) {
+    for (tree_id in seq_along(nodes)) {
       if (length(nodes[[tree_id]]) > 0) {
         tree_node <- nodes[[tree_id]]
       } else {

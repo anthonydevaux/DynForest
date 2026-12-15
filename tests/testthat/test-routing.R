@@ -17,7 +17,6 @@ routing_divergences <- function(res) {
       path <- path[path >= 1]
       for (k in seq_len(length(path) - 1)) {
         v <- tree$V_split[tree$V_split$id_node == path[k], ]
-        went_left <- path[k + 1] == 2 * path[k]
         x <- switch(v$type,
           Longitudinal = DynForest:::node_random_effects(
             inputs$Longitudinal, v$var_split, ids[j],

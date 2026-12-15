@@ -41,9 +41,10 @@ expect_reference <- function(object, name, tolerance = 1e-8) {
 # installed build (see dev/run_tests.R).
 skip_if_dev_build <- function() {
   ns_path <- getNamespaceInfo(asNamespace("DynForest"), "path")
-  if (file.exists(file.path(ns_path, "DESCRIPTION")) &&
+  from_source <- file.exists(file.path(ns_path, "DESCRIPTION")) &&
     dir.exists(file.path(ns_path, "R")) &&
-    file.exists(file.path(ns_path, "R", "DynForest.R"))) {
+    file.exists(file.path(ns_path, "R", "DynForest.R"))
+  if (from_source) {
     testthat::skip(paste(
       "DynForest is loaded from source (load_all): parallel workers would use",
       "a different installed version. Run dev/run_tests.R instead."

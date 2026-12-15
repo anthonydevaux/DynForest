@@ -201,7 +201,7 @@ predict.dynforest <- function(object,
 
     pred <- lapply(object$causes, FUN = function(x) {
       lapply(Id.pred, FUN = function(x) {
-        pred_tree <- matrix(NA, nrow = ncol(object$rf), ncol = length(predTimes))
+        matrix(NA, nrow = ncol(object$rf), ncol = length(predTimes))
       })
     })
 
@@ -215,7 +215,7 @@ predict.dynforest <- function(object,
   ####################################
   # Leaf predictions of new subjects
 
-  for (t in 1:ncol(object$rf)) {
+  for (t in seq_len(ncol(object$rf))) {
     pred_leaf[t, ] <- pred.MMT(object$rf[, t],
       Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor,
       timeVar = timeVar
@@ -223,7 +223,7 @@ predict.dynforest <- function(object,
 
     if (object$type == "surv") {
       for (cause in as.character(object$causes)) {
-        for (indiv in seq(length(pred_leaf[t, ]))) {
+        for (indiv in seq_len(ncol(pred_leaf))) {
           i.leaf <- pred_leaf[t, ][indiv]
 
           pred_leaf_indiv <- object$rf[, t]$Y_pred[[as.character(i.leaf)]][[cause]]$traj[id.predTimes]
@@ -236,7 +236,7 @@ predict.dynforest <- function(object,
         }
       }
     } else {
-      for (indiv in seq(length(pred_leaf[t, ]))) {
+      for (indiv in seq_len(ncol(pred_leaf))) {
         i.leaf <- pred_leaf[t, indiv]
 
         pred_leaf_indiv <- object$rf[, t]$Y_pred[[as.character(i.leaf)]]

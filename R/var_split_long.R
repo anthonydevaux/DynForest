@@ -66,8 +66,9 @@ var_split_long <- function(X, Y, timeVar = NULL, nsplit_option = "quantile",
 
     best_by_feature <- vector("list", ncol(RE))
     for (k in seq_len(ncol(RE))) {
-      if (!all(is.na(RE[, k])) &&
-        !is_degenerate_feature(RE[, k], re_scale[k], sigma)) {
+      usable <- !all(is.na(RE[, k])) &&
+        !is_degenerate_feature(RE[, k], re_scale[k], sigma)
+      if (usable) {
         best_by_feature[k] <- list(best_threshold(RE[, k], Y,
           nsplit_option = nsplit_option,
           cause = cause, nodesize = nodesize

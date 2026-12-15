@@ -95,7 +95,7 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
 
         for (type in c("Longitudinal", "Numeric", "Factor")) {
           if (!type %in% mtry_types) next
-          drawn[[type]] <- sample(1:ncol(inputs[[type]]$X), sum(mtry_types == type))
+          drawn[[type]] <- sample(seq_len(ncol(inputs[[type]]$X)), sum(mtry_types == type))
           node_data[[type]] <- select_node_data(boot[[type]], node_ids, drawn[[type]])
 
           if (type == "Longitudinal") {
@@ -209,7 +209,7 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
   V_split <- V_split[order(V_split$id_node), ]
   V_split$depth <- floor(log(V_split$id_node, base = 2)) + 1
   if (nrow(V_split) > 0) {
-    rownames(V_split) <- seq(nrow(V_split))
+    rownames(V_split) <- seq_len(nrow(V_split))
   }
 
   # prediction of each leaf

@@ -12,7 +12,6 @@
 #' @keywords internal
 #' @noRd
 predRE <- function(model, formula, data) {
-  subject <- "id"
   dataNA <- na.omit(data)
   beta <- model$beta
 

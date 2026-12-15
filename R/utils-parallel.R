@@ -20,8 +20,8 @@
 #' @noRd
 with_ncores <- function(ncores, expr) {
   if (!is.null(ncores)) {
-    if (!is.numeric(ncores) || length(ncores) != 1L || is.na(ncores) ||
-      ncores < 1) {
+    valid <- is.numeric(ncores) && length(ncores) == 1L && !is.na(ncores)
+    if (!valid || ncores < 1) {
       cli_abort("{.arg ncores} must be a single positive integer or NULL.")
     }
     ncores <- as.integer(ncores)

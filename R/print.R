@@ -114,10 +114,7 @@ print.dynforest <- function(x, ...) {
       type <- "survival (competing risk)"
     } else {
       type <- "survival"
-      split.rule <- "Maximize log-rank statistic test"
     }
-    oob.type <- "Integrated Brier Score"
-    leaf.stat <- "Cumulative incidence function"
   }
 
   if (x$type == "factor") {

@@ -258,11 +258,11 @@ compute_vardepth <- function(dynforest_obj) {
   min_depth$rank <- rank(min_depth$depth)
 
   var_node_depth <- rbind(Longitudinal_node_depth, Other_node_depth)
-  rownames(var_node_depth) <- seq(nrow(var_node_depth))
+  rownames(var_node_depth) <- seq_len(nrow(var_node_depth))
 
   var_count <- rbind(Longitudinal_count, Other_count)
   var_count[is.na(var_count)] <- 0
-  rownames(var_count) <- seq(nrow(var_count))
+  rownames(var_count) <- seq_len(nrow(var_count))
 
   out <- list(
     min_depth = min_depth, var_node_depth = var_node_depth,

@@ -122,7 +122,6 @@ compute_ooberror <- function(dynforest_obj,
   Factor <- rf$data$Factor
   timeVar <- rf$timeVar
   Y <- rf$data$Y
-  ntree <- ncol(rf$rf)
 
   # Internal function to compute the OOB error for each subject
   oob.err <- with_ncores(ncores, {
