@@ -47,20 +47,23 @@ apply_permutation <- function(inputs, changes) {
 #' @keywords internal
 #' @noRd
 oob_error_scenarios <- function(rf, scenarios, IBS.min, IBS.max) {
-  inputs <- list(Longitudinal = rf$data$Longitudinal,
-                 Numeric = rf$data$Numeric,
-                 Factor = rf$data$Factor)
+  inputs <- list(
+    Longitudinal = rf$data$Longitudinal,
+    Numeric = rf$data$Numeric,
+    Factor = rf$data$Factor
+  )
   ntree <- ncol(rf$rf)
   grid <- expand.grid(tree = seq_len(ntree), scenario = seq_along(scenarios))
 
   err <- parallel_lapply(seq_len(nrow(grid)), function(j) {
     perm_inputs <- apply_permutation(inputs, scenarios[[grid$scenario[j]]])
     OOB.tree(rf$rf[, grid$tree[j]],
-             Longitudinal = perm_inputs$Longitudinal,
-             Numeric = perm_inputs$Numeric,
-             Factor = perm_inputs$Factor,
-             Y = rf$data$Y, timeVar = rf$timeVar,
-             IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
+      Longitudinal = perm_inputs$Longitudinal,
+      Numeric = perm_inputs$Numeric,
+      Factor = perm_inputs$Factor,
+      Y = rf$data$Y, timeVar = rf$timeVar,
+      IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause
+    )
   })
 
   matrix(unlist(err), nrow = ntree, ncol = length(scenarios))

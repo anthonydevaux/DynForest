@@ -48,56 +48,71 @@
 #' set.seed(1234)
 #' id <- unique(pbc2$id)
 #' id_sample <- sample(id, 100)
-#' id_row <- which(pbc2$id%in%id_sample)
+#' id_row <- which(pbc2$id %in% id_sample)
 #'
-#' pbc2_train <- pbc2[id_row,]
+#' pbc2_train <- pbc2[id_row, ]
 #'
-#  Build longitudinal data
-#' timeData_train <- pbc2_train[,c("id","time",
-#'                                 "serBilir","SGOT",
-#'                                 "albumin","alkaline")]
+#' # Build longitudinal data
+#' timeData_train <- pbc2_train[, c(
+#'   "id", "time",
+#'   "serBilir", "SGOT",
+#'   "albumin", "alkaline"
+#' )]
 #'
 #' # Create object with longitudinal association for each predictor
-#' timeVarModel <- list(serBilir = list(fixed = serBilir ~ time,
-#'                                      random = ~ time),
-#'                      SGOT = list(fixed = SGOT ~ time + I(time^2),
-#'                                  random = ~ time + I(time^2)),
-#'                      albumin = list(fixed = albumin ~ time,
-#'                                     random = ~ time),
-#'                      alkaline = list(fixed = alkaline ~ time,
-#'                                      random = ~ time))
+#' timeVarModel <- list(
+#'   serBilir = list(
+#'     fixed = serBilir ~ time,
+#'     random = ~time
+#'   ),
+#'   SGOT = list(
+#'     fixed = SGOT ~ time + I(time^2),
+#'     random = ~ time + I(time^2)
+#'   ),
+#'   albumin = list(
+#'     fixed = albumin ~ time,
+#'     random = ~time
+#'   ),
+#'   alkaline = list(
+#'     fixed = alkaline ~ time,
+#'     random = ~time
+#'   )
+#' )
 #'
 #' # Build fixed data
-#' fixedData_train <- unique(pbc2_train[,c("id","age","drug","sex")])
+#' fixedData_train <- unique(pbc2_train[, c("id", "age", "drug", "sex")])
 #'
 #' # Build outcome data
-#' Y <- list(type = "surv",
-#'           Y = unique(pbc2_train[,c("id","years","event")]))
+#' Y <- list(
+#'   type = "surv",
+#'   Y = unique(pbc2_train[, c("id", "years", "event")])
+#' )
 #'
 #' # Run dynforest function
-#' res_dyn <- dynforest(timeData = timeData_train, fixedData = fixedData_train,
-#'                      timeVar = "time", idVar = "id",
-#'                      timeVarModel = timeVarModel, Y = Y,
-#'                      ntree = 50, nodesize = 5, minsplit = 5,
-#'                      cause = 2, ncores = 2, seed = 1234)
+#' res_dyn <- dynforest(
+#'   timeData = timeData_train, fixedData = fixedData_train,
+#'   timeVar = "time", idVar = "id",
+#'   timeVarModel = timeVarModel, Y = Y,
+#'   ntree = 50, nodesize = 5, minsplit = 5,
+#'   cause = 2, ncores = 2, seed = 1234
+#' )
 #'
 #' # Compute OOB error
 #' res_dyn_OOB <- compute_ooberror(dynforest_obj = res_dyn, ncores = 2)
 #' }
 compute_ooberror <- function(dynforest_obj,
                              IBS.min = 0, IBS.max = NULL,
-                             ncores = NULL){
-
-  if (!methods::is(dynforest_obj,"dynforest")){
+                             ncores = NULL) {
+  if (!methods::is(dynforest_obj, "dynforest")) {
     cli_abort(c(
       "{.var dynforest_obj} must be a dynforest object",
       "x" = "You've supplied a {.cls {class(dynforest_obj)}} object"
     ))
   }
 
-  if (dynforest_obj$type=="surv"){
-    if (is.null(IBS.max)){
-      IBS.max <- max(dynforest_obj$data$Y$Y[,1])
+  if (dynforest_obj$type == "surv") {
+    if (is.null(IBS.max)) {
+      IBS.max <- max(dynforest_obj$data$Y$Y[, 1])
     }
   }
 
@@ -111,8 +126,10 @@ compute_ooberror <- function(dynforest_obj,
 
   # Internal function to compute the OOB error for each subject
   oob.err <- with_ncores(ncores, {
-    OOB.rfshape(rf, Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor, Y = Y,
-                timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause)
+    OOB.rfshape(rf,
+      Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor, Y = Y,
+      timeVar = timeVar, IBS.min = IBS.min, IBS.max = IBS.max, cause = rf$cause
+    )
   })
 
   out <- dynforest_obj
@@ -123,5 +140,4 @@ compute_ooberror <- function(dynforest_obj,
   class(out) <- c("dynforestoob")
 
   return(out)
-
 }

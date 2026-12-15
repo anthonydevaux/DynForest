@@ -23,9 +23,8 @@
 #'
 #' @keywords internal
 #' @noRd
-pred.MMT <- function(tree, Longitudinal=NULL, Numeric=NULL, Factor=NULL,
-                     timeVar = NULL){
-
+pred.MMT <- function(tree, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
+                     timeVar = NULL) {
   inputs <- list(Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor)
   Inputs <- c(Longitudinal$type, Numeric$type, Factor$type)
   id.pred <- unique(inputs[[Inputs[1]]]$id)
@@ -34,16 +33,14 @@ pred.MMT <- function(tree, Longitudinal=NULL, Numeric=NULL, Factor=NULL,
   node <- rep(1, length(id.pred))
 
   repeat {
-
     active <- which(!is.na(node) & !(node %in% tree$leaves))
     if (length(active) == 0) break
 
     for (current_node in unique(node[active])) {
-
       at <- active[node[active] == current_node]
       ids <- id.pred[at]
 
-      split_row <- which(V_split[,2] == current_node)
+      split_row <- which(V_split[, 2] == current_node)
       type <- as.character(V_split[split_row, 1])
       var.split <- as_number(V_split[split_row, 3])
       var.split.sum <- as_number(V_split[split_row, 4])
@@ -51,9 +48,11 @@ pred.MMT <- function(tree, Longitudinal=NULL, Numeric=NULL, Factor=NULL,
       X <- inputs[[type]]
 
       if (type == "Longitudinal") {
-        RE <- node_random_effects(X, var.split = var.split, ids = ids,
-                                  param = tree$model_param[[as.character(current_node)]][[1]],
-                                  timeVar = timeVar)
+        RE <- node_random_effects(X,
+          var.split = var.split, ids = ids,
+          param = tree$model_param[[as.character(current_node)]][[1]],
+          timeVar = timeVar
+        )
         # Random effects are recomputed here while the tree was grown with
         # those of lcmm::hlme: values within numerical precision of the
         # threshold are ties and go left, as when the tree was grown.
@@ -66,14 +65,14 @@ pred.MMT <- function(tree, Longitudinal=NULL, Numeric=NULL, Factor=NULL,
 
       if (type == "Factor") {
         x <- X$X[match(ids, X$id), var.split]
-        meanG <- tree$hist_nodes[[as.character(2*current_node)]]
-        meanD <- tree$hist_nodes[[as.character(2*current_node+1)]]
-        distG <- -1*(x %in% meanG)
-        distD <- -1*(x %in% meanD)
+        meanG <- tree$hist_nodes[[as.character(2 * current_node)]]
+        meanD <- tree$hist_nodes[[as.character(2 * current_node + 1)]]
+        distG <- -1 * (x %in% meanG)
+        distD <- -1 * (x %in% meanD)
         go_left <- distG <= distD
       }
 
-      node[at] <- ifelse(go_left, 2*current_node, 2*current_node + 1)
+      node[at] <- ifelse(go_left, 2 * current_node, 2 * current_node + 1)
     }
   }
 
@@ -108,15 +107,16 @@ as_number <- function(x) {
 #' @keywords internal
 #' @noRd
 node_random_effects <- function(X, var.split, ids, param, timeVar) {
-
   formula <- X$model[[var.split]]
   model_var <- unique(c(all.vars(formula$fixed), all.vars(formula$random)))
 
   w <- which(X$id %in% ids)
   # subjects are identified by their position in `ids`
-  data_model <- data.frame(id = match(X$id[w], ids), time = X$time[w],
-                           X$X[w, , drop = FALSE])
-  colnames(data_model)[which(colnames(data_model)=="time")] <- timeVar
+  data_model <- data.frame(
+    id = match(X$id[w], ids), time = X$time[w],
+    X$X[w, , drop = FALSE]
+  )
+  colnames(data_model)[which(colnames(data_model) == "time")] <- timeVar
   data_model <- data_model[, c("id", model_var)]
 
   n_re <- sum(param$idea0)
@@ -147,8 +147,10 @@ node_random_effects <- function(X, var.split, ids, param, timeVar) {
 #' @keywords internal
 #' @noRd
 is_rowwise_formula <- function(formula) {
-  rowwise <- c("~", "+", "-", "*", "/", "^", "(", ":", "I",
-               "log", "log2", "log10", "log1p", "exp", "expm1", "sqrt", "abs")
+  rowwise <- c(
+    "~", "+", "-", "*", "/", "^", "(", ":", "I",
+    "log", "log2", "log10", "log1p", "exp", "expm1", "sqrt", "abs"
+  )
   fns <- unlist(lapply(formula[c("fixed", "random")], function(f) {
     setdiff(all.names(f), all.vars(f))
   }))
@@ -172,8 +174,10 @@ subset_inputs <- function(inputs, ids, time_max = NULL) {
     keep <- L$id %in% ids
     if (!is.null(time_max)) keep <- keep & L$time <= time_max
     w <- which(keep)
-    out$Longitudinal <- list(type = "Longitudinal", X = L$X[w, , drop = FALSE],
-                             id = L$id[w], time = L$time[w], model = L$model)
+    out$Longitudinal <- list(
+      type = "Longitudinal", X = L$X[w, , drop = FALSE],
+      id = L$id[w], time = L$time[w], model = L$model
+    )
   }
 
   for (input in c("Numeric", "Factor")) {
@@ -204,13 +208,14 @@ subset_inputs <- function(inputs, ids, time_max = NULL) {
 #' @keywords internal
 #' @noRd
 predict_leaves <- function(tree, inputs, ids, timeVar, time_max = NULL) {
-
   drop_down <- function(ids) {
     sub <- subset_inputs(inputs, ids, time_max)
     first <- Filter(Negate(is.null), sub)[[1]]
-    nodes <- pred.MMT(tree, Longitudinal = sub$Longitudinal,
-                      Numeric = sub$Numeric, Factor = sub$Factor,
-                      timeVar = timeVar)
+    nodes <- pred.MMT(tree,
+      Longitudinal = sub$Longitudinal,
+      Numeric = sub$Numeric, Factor = sub$Factor,
+      timeVar = timeVar
+    )
     as.numeric(nodes)[match(ids, unique(first$id))]
   }
 

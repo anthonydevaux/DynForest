@@ -24,9 +24,11 @@ test_that("compute_vimp (numeric) matches reference", {
 test_that("predict (numeric) matches reference", {
   skip_on_cran()
   d <- numeric_inputs()
-  pred <- predict(fixture_numeric(), timeData = d$timeData_test,
-                  fixedData = d$fixedData_test,
-                  idVar = "id", timeVar = "time")
+  pred <- predict(fixture_numeric(),
+    timeData = d$timeData_test,
+    fixedData = d$fixedData_test,
+    idVar = "id", timeVar = "time"
+  )
   expect_reference(canon_pred(pred), "numeric_pred")
 })
 

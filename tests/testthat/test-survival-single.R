@@ -26,8 +26,10 @@ test_that("compute_vimp (single event) matches reference", {
 test_that("predict (single event) matches reference", {
   skip_on_cran()
   d <- surv_inputs(single_event = TRUE)
-  pred <- predict(fixture_surv_single(), timeData = d$timeData_test,
-                  fixedData = d$fixedData_test,
-                  idVar = "id", timeVar = "time", t0 = 2)
+  pred <- predict(fixture_surv_single(),
+    timeData = d$timeData_test,
+    fixedData = d$fixedData_test,
+    idVar = "id", timeVar = "time", t0 = 2
+  )
   expect_reference(canon_pred(pred), "surv_single_pred_t0")
 })

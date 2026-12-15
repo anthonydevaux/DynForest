@@ -21,38 +21,54 @@
 #' set.seed(1234)
 #' id <- unique(pbc2$id)
 #' id_sample <- sample(id, 100)
-#' id_row <- which(pbc2$id%in%id_sample)
+#' id_row <- which(pbc2$id %in% id_sample)
 #'
-#' pbc2_train <- pbc2[id_row,]
+#' pbc2_train <- pbc2[id_row, ]
 #'
-#  Build longitudinal data
-#' timeData_train <- pbc2_train[,c("id","time",
-#'                                 "serBilir","SGOT",
-#'                                 "albumin","alkaline")]
+#' # Build longitudinal data
+#' timeData_train <- pbc2_train[, c(
+#'   "id", "time",
+#'   "serBilir", "SGOT",
+#'   "albumin", "alkaline"
+#' )]
 #'
 #' # Create object with longitudinal association for each predictor
-#' timeVarModel <- list(serBilir = list(fixed = serBilir ~ time,
-#'                                      random = ~ time),
-#'                      SGOT = list(fixed = SGOT ~ time + I(time^2),
-#'                                  random = ~ time + I(time^2)),
-#'                      albumin = list(fixed = albumin ~ time,
-#'                                     random = ~ time),
-#'                      alkaline = list(fixed = alkaline ~ time,
-#'                                      random = ~ time))
+#' timeVarModel <- list(
+#'   serBilir = list(
+#'     fixed = serBilir ~ time,
+#'     random = ~time
+#'   ),
+#'   SGOT = list(
+#'     fixed = SGOT ~ time + I(time^2),
+#'     random = ~ time + I(time^2)
+#'   ),
+#'   albumin = list(
+#'     fixed = albumin ~ time,
+#'     random = ~time
+#'   ),
+#'   alkaline = list(
+#'     fixed = alkaline ~ time,
+#'     random = ~time
+#'   )
+#' )
 #'
 #' # Build fixed data
-#' fixedData_train <- unique(pbc2_train[,c("id","age","drug","sex")])
+#' fixedData_train <- unique(pbc2_train[, c("id", "age", "drug", "sex")])
 #'
 #' # Build outcome data
-#' Y <- list(type = "surv",
-#'           Y = unique(pbc2_train[,c("id","years","event")]))
+#' Y <- list(
+#'   type = "surv",
+#'   Y = unique(pbc2_train[, c("id", "years", "event")])
+#' )
 #'
 #' # Run dynforest function
-#' res_dyn <- dynforest(timeData = timeData_train, fixedData = fixedData_train,
-#'                      timeVar = "time", idVar = "id",
-#'                      timeVarModel = timeVarModel, Y = Y,
-#'                      ntree = 50, nodesize = 5, minsplit = 5,
-#'                      cause = 2, ncores = 2, seed = 1234)
+#' res_dyn <- dynforest(
+#'   timeData = timeData_train, fixedData = fixedData_train,
+#'   timeVar = "time", idVar = "id",
+#'   timeVarModel = timeVarModel, Y = Y,
+#'   ntree = 50, nodesize = 5, minsplit = 5,
+#'   cause = 2, ncores = 2, seed = 1234
+#' )
 #'
 #' # Print function
 #' print(res_dyn)
@@ -64,10 +80,14 @@
 #' print(res_dyn_VIMP)
 #'
 #' # Compute gVIMP statistic
-#' res_dyn_gVIMP <- compute_gvimp(dynforest_obj = res_dyn,
-#'                                group = list(group1 = c("serBilir","SGOT"),
-#'                                             group2 = c("albumin","alkaline")),
-#'                                ncores = 2, seed = 1234)
+#' res_dyn_gVIMP <- compute_gvimp(
+#'   dynforest_obj = res_dyn,
+#'   group = list(
+#'     group1 = c("serBilir", "SGOT"),
+#'     group2 = c("albumin", "alkaline")
+#'   ),
+#'   ncores = 2, seed = 1234
+#' )
 #'
 #' # Print function
 #' print(res_dyn_gVIMP)
@@ -77,24 +97,22 @@
 #'
 #' # Print function
 #' print(res_varDepth)
-#'
 #' }
 #'
 #' @rdname print.dynforest
 #' @export
-print.dynforest <- function(x, ...){
-
-  if (!methods::is(x,"dynforest")){
+print.dynforest <- function(x, ...) {
+  if (!methods::is(x, "dynforest")) {
     cli_abort(c(
       "{.var x} must be a dynforest object",
       "x" = "You've supplied a {.cls {class(x)}} object"
     ))
   }
 
-  if (x$type=="surv"){
-    if (length(x$causes)>1){
+  if (x$type == "surv") {
+    if (length(x$causes) > 1) {
       type <- "survival (competing risk)"
-    }else{
+    } else {
       type <- "survival"
       split.rule <- "Maximize log-rank statistic test"
     }
@@ -102,73 +120,94 @@ print.dynforest <- function(x, ...){
     leaf.stat <- "Cumulative incidence function"
   }
 
-  if (x$type=="factor"){
+  if (x$type == "factor") {
     type <- "classification"
   }
 
-  if (x$type=="numeric"){
+  if (x$type == "numeric") {
     type <- "continuous"
   }
 
   cat(paste0("dynforest in ", type, " mode"), "\n")
-  cat("----------------","\n")
-  cat(paste0("\t","Average depth per tree: ",
-             round(mean(apply(x$rf, 2, FUN = function(x){
-               mean(x$V_split$depth[which(x$V_split$type=="Leaf")])}),
-               na.rm = TRUE),2)),"\n")
-  cat(paste0("\t","Average number of leaves per tree: ",
-             round(mean(apply(x$rf, 2, FUN = function(x){
-               length(x$V_split$type[which(x$V_split$type=="Leaf")])}),
-               na.rm = TRUE),2)),"\n")
-  cat(paste0("\t","Average number of subjects per leaf: ",
-             round(mean(apply(x$rf, 2, FUN = function(x){
-               mean(x$V_split$N[which(x$V_split$type=="Leaf")])}),
-               na.rm = TRUE),2)),"\n")
-  if (type%in%c("survival (competing risk)","survival")){
-    cat(paste0("\t","Average number of events of interest per leaf: ",
-               round(mean(apply(x$rf, 2, FUN = function(x){
-                 mean(x$V_split$Nevent[which(x$V_split$type=="Leaf")])}),
-                 na.rm = TRUE),2)),"\n")
+  cat("----------------", "\n")
+  cat(paste0(
+    "\t", "Average depth per tree: ",
+    round(mean(
+      apply(x$rf, 2, FUN = function(x) {
+        mean(x$V_split$depth[which(x$V_split$type == "Leaf")])
+      }),
+      na.rm = TRUE
+    ), 2)
+  ), "\n")
+  cat(paste0(
+    "\t", "Average number of leaves per tree: ",
+    round(mean(
+      apply(x$rf, 2, FUN = function(x) {
+        length(x$V_split$type[which(x$V_split$type == "Leaf")])
+      }),
+      na.rm = TRUE
+    ), 2)
+  ), "\n")
+  cat(paste0(
+    "\t", "Average number of subjects per leaf: ",
+    round(mean(
+      apply(x$rf, 2, FUN = function(x) {
+        mean(x$V_split$N[which(x$V_split$type == "Leaf")])
+      }),
+      na.rm = TRUE
+    ), 2)
+  ), "\n")
+  if (type %in% c("survival (competing risk)", "survival")) {
+    cat(paste0(
+      "\t", "Average number of events of interest per leaf: ",
+      round(mean(
+        apply(x$rf, 2, FUN = function(x) {
+          mean(x$V_split$Nevent[which(x$V_split$type == "Leaf")])
+        }),
+        na.rm = TRUE
+      ), 2)
+    ), "\n")
   }
-  cat("----------------","\n")
+  cat("----------------", "\n")
 }
 
 #' @rdname print.dynforest
 #' @export
-print.dynforestvimp <- function(x, ...){
-
-  if (!methods::is(x,"dynforestvimp")){
+print.dynforestvimp <- function(x, ...) {
+  if (!methods::is(x, "dynforestvimp")) {
     cli_abort(c(
       "{.var x} must be a dynforestvimp object",
       "x" = "You've supplied a {.cls {class(x)}} object"
     ))
   }
 
-  out <- data.frame("Predictors" = unlist(x$Inputs),
-                    "Type" = rep(names(x$Inputs), sapply(x$Inputs, FUN = length)),
-                    "VIMP" = unlist(x$Importance),
-                    row.names = NULL)
+  out <- data.frame(
+    "Predictors" = unlist(x$Inputs),
+    "Type" = rep(names(x$Inputs), sapply(x$Inputs, FUN = length)),
+    "VIMP" = unlist(x$Importance),
+    row.names = NULL
+  )
 
   print.data.frame(out)
-
 }
 
 
 #' @rdname print.dynforest
 #' @export
-print.dynforestgvimp <- function(x, ...){
-
-  if (!methods::is(x,"dynforestgvimp")){
+print.dynforestgvimp <- function(x, ...) {
+  if (!methods::is(x, "dynforestgvimp")) {
     cli_abort(c(
       "{.var x} must be a dynforestgvimp object",
       "x" = "You've supplied a {.cls {class(x)}} object"
     ))
   }
 
-  out <- data.frame("Group" = names(x$gVIMP),
-                    "Predictors" = sapply(x$group, FUN = function(x) paste(x, collapse = " / ")),
-                    "gVIMP" = x$gVIMP,
-                    row.names = NULL)
+  out <- data.frame(
+    "Group" = names(x$gVIMP),
+    "Predictors" = sapply(x$group, FUN = function(x) paste(x, collapse = " / ")),
+    "gVIMP" = x$gVIMP,
+    row.names = NULL
+  )
 
   print.data.frame(out)
 }
@@ -176,9 +215,8 @@ print.dynforestgvimp <- function(x, ...){
 
 #' @rdname print.dynforest
 #' @export
-print.dynforestvardepth <- function(x, ...){
-
-  if (!methods::is(x,"dynforestvardepth")){
+print.dynforestvardepth <- function(x, ...) {
+  if (!methods::is(x, "dynforestvardepth")) {
     cli_abort(c(
       "{.var x} must be a dynforestvardepth object",
       "x" = "You've supplied a {.cls {class(x)}} object"
@@ -186,15 +224,13 @@ print.dynforestvardepth <- function(x, ...){
   }
 
   print.data.frame(x$min_depth)
-
 }
 
 
 #' @rdname print.dynforest
 #' @export
-print.dynforestoob <- function(x, ...){
-
-  if (!methods::is(x,"dynforestoob")){
+print.dynforestoob <- function(x, ...) {
+  if (!methods::is(x, "dynforestoob")) {
     cli_abort(c(
       "{.var x} must be a dynforestoob object",
       "x" = "You've supplied a {.cls {class(x)}} object"
@@ -209,9 +245,8 @@ print.dynforestoob <- function(x, ...){
 
 #' @rdname print.dynforest
 #' @export
-print.dynforestpred <- function(x, ...){
-
-  if (!methods::is(x,"dynforestpred")){
+print.dynforestpred <- function(x, ...) {
+  if (!methods::is(x, "dynforestpred")) {
     cli_abort(c(
       "{.var x} must be a dynforestpred object",
       "x" = "You've supplied a {.cls {class(x)}} object"
@@ -219,5 +254,4 @@ print.dynforestpred <- function(x, ...){
   }
 
   x$pred_indiv
-
 }

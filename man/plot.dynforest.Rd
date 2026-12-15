@@ -63,40 +63,57 @@ pbc2$alkaline <- log(pbc2$alkaline)
 set.seed(1234)
 id <- unique(pbc2$id)
 id_sample <- sample(id, 100)
-id_row <- which(pbc2$id\%in\%id_sample)
+id_row <- which(pbc2$id \%in\% id_sample)
 
-pbc2_train <- pbc2[id_row,]
+pbc2_train <- pbc2[id_row, ]
 
-timeData_train <- pbc2_train[,c("id","time",
-                                "serBilir","SGOT",
-                                "albumin","alkaline")]
+# Build longitudinal data
+timeData_train <- pbc2_train[, c(
+  "id", "time",
+  "serBilir", "SGOT",
+  "albumin", "alkaline"
+)]
 
 # Create object with longitudinal association for each predictor
-timeVarModel <- list(serBilir = list(fixed = serBilir ~ time,
-                                     random = ~ time),
-                     SGOT = list(fixed = SGOT ~ time + I(time^2),
-                                 random = ~ time + I(time^2)),
-                     albumin = list(fixed = albumin ~ time,
-                                    random = ~ time),
-                     alkaline = list(fixed = alkaline ~ time,
-                                     random = ~ time))
+timeVarModel <- list(
+  serBilir = list(
+    fixed = serBilir ~ time,
+    random = ~time
+  ),
+  SGOT = list(
+    fixed = SGOT ~ time + I(time^2),
+    random = ~ time + I(time^2)
+  ),
+  albumin = list(
+    fixed = albumin ~ time,
+    random = ~time
+  ),
+  alkaline = list(
+    fixed = alkaline ~ time,
+    random = ~time
+  )
+)
 
 # Build fixed data
-fixedData_train <- unique(pbc2_train[,c("id","age","drug","sex")])
+fixedData_train <- unique(pbc2_train[, c("id", "age", "drug", "sex")])
 
 # Build outcome data
-Y <- list(type = "surv",
-          Y = unique(pbc2_train[,c("id","years","event")]))
+Y <- list(
+  type = "surv",
+  Y = unique(pbc2_train[, c("id", "years", "event")])
+)
 
 # Run dynforest function
-res_dyn <- dynforest(timeData = timeData_train, fixedData = fixedData_train,
-                     timeVar = "time", idVar = "id",
-                     timeVarModel = timeVarModel, Y = Y,
-                     ntree = 50, nodesize = 5, minsplit = 5,
-                     cause = 2, ncores = 2, seed = 1234)
+res_dyn <- dynforest(
+  timeData = timeData_train, fixedData = fixedData_train,
+  timeVar = "time", idVar = "id",
+  timeVarModel = timeVarModel, Y = Y,
+  ntree = 50, nodesize = 5, minsplit = 5,
+  cause = 2, ncores = 2, seed = 1234
+)
 
 # Plot estimated CIF at nodes 17 and 32
-plot(x = res_dyn, tree = 1, nodes = c(17,32))
+plot(x = res_dyn, tree = 1, nodes = c(17, 32))
 
 # Run var_depth function
 res_varDepth <- compute_vardepth(res_dyn)
@@ -111,10 +128,14 @@ res_dyn_VIMP <- compute_vimp(dynforest_obj = res_dyn, ncores = 2)
 plot(x = res_dyn_VIMP, PCT = TRUE)
 
 # Compute gVIMP statistic
-res_dyn_gVIMP <- compute_gvimp(dynforest_obj = res_dyn,
-                               group = list(group1 = c("serBilir","SGOT"),
-                                            group2 = c("albumin","alkaline")),
-                               ncores = 2)
+res_dyn_gVIMP <- compute_gvimp(
+  dynforest_obj = res_dyn,
+  group = list(
+    group1 = c("serBilir", "SGOT"),
+    group2 = c("albumin", "alkaline")
+  ),
+  ncores = 2
+)
 
 # Plot gVIMP
 plot(x = res_dyn_gVIMP, PCT = TRUE)
@@ -124,19 +145,20 @@ set.seed(123)
 id_pred <- sample(id, 5)
 
 # Create predictors objects
-pbc2_pred <- pbc2[which(pbc2$id\%in\%id_pred),]
-timeData_pred <- pbc2_pred[,c("id", "time", "serBilir", "SGOT", "albumin", "alkaline")]
-fixedData_pred <- unique(pbc2_pred[,c("id","age","drug","sex")])
+pbc2_pred <- pbc2[which(pbc2$id \%in\% id_pred), ]
+timeData_pred <- pbc2_pred[, c("id", "time", "serBilir", "SGOT", "albumin", "alkaline")]
+fixedData_pred <- unique(pbc2_pred[, c("id", "age", "drug", "sex")])
 
 # Predict the CIF function for the new subjects with landmark time at 4 years
-pred_dyn <- predict(object = res_dyn,
-                    timeData = timeData_pred, fixedData = fixedData_pred,
-                    idVar = "id", timeVar = "time",
-                    t0 = 4)
+pred_dyn <- predict(
+  object = res_dyn,
+  timeData = timeData_pred, fixedData = fixedData_pred,
+  idVar = "id", timeVar = "time",
+  t0 = 4
+)
 
 # Plot predicted CIF for subjects 26 and 110
 plot(x = pred_dyn, id = c(26, 110))
-
 }
 
 }

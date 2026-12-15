@@ -39,24 +39,33 @@ routing_divergences <- function(res) {
 
 test_that("in-bag subjects are routed to their training leaf", {
   skip_on_cran()
-  for (res in list(fixture_surv_cr(), fixture_surv_single(),
-                   fixture_numeric(), fixture_factor())) {
+  for (res in list(
+    fixture_surv_cr(), fixture_surv_single(),
+    fixture_numeric(), fixture_factor()
+  )) {
     div <- routing_divergences(res)
     expect_equal(nrow(div), 0,
-                 info = paste("diverging splits:",
-                              paste(div$type, signif(div$gap, 3), collapse = ", ")))
+      info = paste(
+        "diverging splits:",
+        paste(div$type, signif(div$gap, 3), collapse = ", ")
+      )
+    )
   }
 })
 
 test_that("a value equal to the threshold goes to the left child", {
   tree <- list(
     leaves = c(2, 3),
-    V_split = data.frame(type = c("Numeric", "Leaf", "Leaf"), id_node = 1:3,
-                         var_split = c(1, NA, NA), feature = NA,
-                         threshold = c(1 / 3, NA, NA)),
+    V_split = data.frame(
+      type = c("Numeric", "Leaf", "Leaf"), id_node = 1:3,
+      var_split = c(1, NA, NA), feature = NA,
+      threshold = c(1 / 3, NA, NA)
+    ),
     hist_nodes = list()
   )
-  numeric <- list(type = "Numeric", X = data.frame(x = c(1 / 3, 1 / 3 + 1e-12, 0)),
-                  id = 1:3)
+  numeric <- list(
+    type = "Numeric", X = data.frame(x = c(1 / 3, 1 / 3 + 1e-12, 0)),
+    id = 1:3
+  )
   expect_equal(DynForest:::pred.MMT(tree, Numeric = numeric), c(2, 3, 2))
 })

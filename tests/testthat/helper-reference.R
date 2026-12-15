@@ -42,8 +42,8 @@ expect_reference <- function(object, name, tolerance = 1e-8) {
 skip_if_dev_build <- function() {
   ns_path <- getNamespaceInfo(asNamespace("DynForest"), "path")
   if (file.exists(file.path(ns_path, "DESCRIPTION")) &&
-      dir.exists(file.path(ns_path, "R")) &&
-      file.exists(file.path(ns_path, "R", "DynForest.R"))) {
+    dir.exists(file.path(ns_path, "R")) &&
+    file.exists(file.path(ns_path, "R", "DynForest.R"))) {
     testthat::skip(paste(
       "DynForest is loaded from source (load_all): parallel workers would use",
       "a different installed version. Run dev/run_tests.R instead."
@@ -56,8 +56,10 @@ skip_if_dev_build <- function() {
 # Only the parts that define the statistical result are compared; volatile
 # fields (computation time, number of cores) are dropped.
 
-tree_fields <- c("leaves", "idY", "Ytype", "V_split", "hist_nodes",
-                 "Y_pred", "boot", "conv_issue", "model_param")
+tree_fields <- c(
+  "leaves", "idY", "Ytype", "V_split", "hist_nodes",
+  "Y_pred", "boot", "conv_issue", "model_param"
+)
 
 canon_forest <- function(x) {
   trees <- lapply(seq_len(ncol(x$rf)), function(t) x$rf[, t][tree_fields])
@@ -78,13 +80,17 @@ canon_oob <- function(x) {
 }
 
 canon_vimp <- function(x) {
-  list(Importance = x$Importance, tree_oob_err = x$tree_oob_err,
-       IBS.range = x$IBS.range)
+  list(
+    Importance = x$Importance, tree_oob_err = x$tree_oob_err,
+    IBS.range = x$IBS.range
+  )
 }
 
 canon_gvimp <- function(x) {
-  list(gVIMP = x$gVIMP, tree_oob_err = x$tree_oob_err,
-       IBS.range = x$IBS.range)
+  list(
+    gVIMP = x$gVIMP, tree_oob_err = x$tree_oob_err,
+    IBS.range = x$IBS.range
+  )
 }
 
 canon_pred <- function(x) unclass(x)

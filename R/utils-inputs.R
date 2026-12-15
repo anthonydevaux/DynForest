@@ -21,11 +21,13 @@ drop_columns <- function(data, exclude) {
 #' @keywords internal
 #' @noRd
 longitudinal_input <- function(timeData, idVar, timeVar, model) {
-  list(type = "Longitudinal",
-       X = drop_columns(timeData, c(idVar, timeVar)),
-       id = timeData[, idVar],
-       time = timeData[, timeVar],
-       model = model)
+  list(
+    type = "Longitudinal",
+    X = drop_columns(timeData, c(idVar, timeVar)),
+    id = timeData[, idVar],
+    time = timeData[, timeVar],
+    model = model
+  )
 }
 
 #' Numeric and factor predictor lists from a data frame of time-fixed data
@@ -47,10 +49,14 @@ fixed_inputs <- function(fixedData, idVar) {
   is_numeric <- vapply(X, function(x) inherits(x, c("numeric", "integer")), logical(1))
 
   make_input <- function(type, columns) {
-    if (!any(columns)) return(NULL)
+    if (!any(columns)) {
+      return(NULL)
+    }
     list(type = type, X = X[, columns, drop = FALSE], id = fixedData[, idVar])
   }
 
-  list(Numeric = make_input("Numeric", is_numeric),
-       Factor = make_input("Factor", is_factor))
+  list(
+    Numeric = make_input("Numeric", is_numeric),
+    Factor = make_input("Factor", is_factor)
+  )
 }

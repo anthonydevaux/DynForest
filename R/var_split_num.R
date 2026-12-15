@@ -14,15 +14,15 @@
 #' @noRd
 var_split_num <- function(X, Y, nsplit_option = "quantile",
                           cause = 1, nodesize = 1) {
-
   n_pred <- ncol(X$X)
   best_by_pred <- vector("list", n_pred)
 
   for (i in seq_len(n_pred)) {
     if (!all(is.na(X$X[, i]))) {
       best_by_pred[i] <- list(best_threshold(X$X[, i], Y,
-                                             nsplit_option = nsplit_option,
-                                             cause = cause, nodesize = nodesize))
+        nsplit_option = nsplit_option,
+        cause = cause, nodesize = nodesize
+      ))
     }
   }
 
@@ -43,7 +43,6 @@ var_split_num <- function(X, Y, nsplit_option = "quantile",
 #' @keywords internal
 #' @noRd
 select_best_split <- function(candidates, variable_summary = NULL) {
-
   impurities <- vapply(candidates, function(cand) {
     if (is.null(cand)) Inf else cand$impur
   }, numeric(1))
@@ -53,11 +52,13 @@ select_best_split <- function(candidates, variable_summary = NULL) {
   }
 
   best <- which.min(impurities)
-  list(split = candidates[[best]]$split,
-       impur = min(impurities),
-       impur_list = candidates[[best]]$imp_list,
-       variable = best,
-       variable_summary = if (is.null(variable_summary)) NA else variable_summary[best],
-       threshold = candidates[[best]]$threshold,
-       Pure = FALSE)
+  list(
+    split = candidates[[best]]$split,
+    impur = min(impurities),
+    impur_list = candidates[[best]]$imp_list,
+    variable = best,
+    variable_summary = if (is.null(variable_summary)) NA else variable_summary[best],
+    threshold = candidates[[best]]$threshold,
+    Pure = FALSE
+  )
 }

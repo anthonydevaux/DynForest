@@ -37,7 +37,6 @@
 grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
                       timeVar = NULL, mtry = 1, nsplit_option = "quantile",
                       nodesize = 1, minsplit = 2, cause = 1) {
-
   is_surv <- Y$type == "surv"
   inputs <- list(Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor)
   input_types <- names(Filter(Negate(is.null), inputs))
@@ -66,11 +65,9 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
 
   # each level of the tree splits at least one subject from the others
   for (level in seq_along(unique(Y_boot$id))) {
-
     if (length(current_nodes) == 0) break
 
     for (current_node in current_nodes) {
-
       node_chr <- as.character(current_node)
 
       # mtry candidate predictors
@@ -90,11 +87,10 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
       }
 
       candidates <- list() # best split for each type of candidate predictor
-      drawn <- list()      # candidate predictors drawn for each type
-      node_data <- list()  # data of the candidate predictors at the node
+      drawn <- list() # candidate predictors drawn for each type
+      node_data <- list() # data of the candidate predictors at the node
 
       if (can_split) {
-
         node_ids <- unique(Y_boot$id[in_node])
 
         for (type in c("Longitudinal", "Numeric", "Factor")) {
@@ -105,9 +101,11 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
           if (type == "Longitudinal") {
             # initial values of the mixed models: estimates of the parent nodes
             if (current_node > 1) {
-              model_init <- getParamMM(current_node = current_node,
-                                       markers = colnames(node_data$Longitudinal$X),
-                                       params = model_init)
+              model_init <- getParamMM(
+                current_node = current_node,
+                markers = colnames(node_data$Longitudinal$X),
+                params = model_init
+              )
             } else {
               model_init[[node_chr]] <- lapply(Longitudinal$model, function(x) x$init.param)
             }
@@ -115,16 +113,20 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
         }
 
         if (!is.null(node_data$Factor)) {
-          split <- var_split_factor(X = node_data$Factor, Y = Y_current,
-                                    cause = cause, nodesize = nodesize)
+          split <- var_split_factor(
+            X = node_data$Factor, Y = Y_current,
+            cause = cause, nodesize = nodesize
+          )
           if (!split$Pure) candidates$Factor <- split
         }
 
         if (!is.null(node_data$Longitudinal)) {
-          split <- var_split_long(X = node_data$Longitudinal, Y = Y_current,
-                                  timeVar = timeVar, nsplit_option = nsplit_option,
-                                  cause = cause, nodesize = nodesize,
-                                  init = model_init[[node_chr]])
+          split <- var_split_long(
+            X = node_data$Longitudinal, Y = Y_current,
+            timeVar = timeVar, nsplit_option = nsplit_option,
+            cause = cause, nodesize = nodesize,
+            init = model_init[[node_chr]]
+          )
           if (!split$Pure) {
             model_init[[node_chr]] <- split$init # update initial values at current node
             candidates$Longitudinal <- split
@@ -133,9 +135,11 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
         }
 
         if (!is.null(node_data$Numeric)) {
-          split <- var_split_num(X = node_data$Numeric, Y = Y_current,
-                                 nsplit_option = nsplit_option,
-                                 cause = cause, nodesize = nodesize)
+          split <- var_split_num(
+            X = node_data$Numeric, Y = Y_current,
+            nsplit_option = nsplit_option,
+            cause = cause, nodesize = nodesize
+          )
           if (!split$Pure) candidates$Numeric <- split
         }
       }
@@ -185,11 +189,15 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
       # child nodes
       x_left <- X_best$X[which(X_best$id %in% left_id), best$variable]
       x_right <- X_best$X[which(X_best$id %in% right_id), best$variable]
-      hist_nodes[[as.character(2 * current_node)]] <- switch(
-        best_type, Longitudinal = NA, Factor = unique(x_left), Numeric = mean(x_left)
+      hist_nodes[[as.character(2 * current_node)]] <- switch(best_type,
+        Longitudinal = NA,
+        Factor = unique(x_left),
+        Numeric = mean(x_left)
       )
-      hist_nodes[[as.character(2 * current_node + 1)]] <- switch(
-        best_type, Longitudinal = NA, Factor = unique(x_right), Numeric = mean(x_right)
+      hist_nodes[[as.character(2 * current_node + 1)]] <- switch(best_type,
+        Longitudinal = NA,
+        Factor = unique(x_right),
+        Numeric = mean(x_right)
       )
     }
 
@@ -207,22 +215,25 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
   # prediction of each leaf
   for (q in sort(unique(stats::na.omit(node)))) {
     in_leaf <- which(node == q)
-    Y_pred[[as.character(q)]] <- switch(
-      Y$type,
+    Y_pred[[as.character(q)]] <- switch(Y$type,
       numeric = mean(Y_boot$Y[in_leaf]),
       # majority vote, ties broken at random
       factor = {
         counts <- table(Y_boot$Y[in_leaf])
         sample(names(which(counts == max(counts))), 1)
       },
-      surv = leaf_cif_curves(Y_boot$Y[in_leaf], cause = cause,
-                             times = unique(Y$Y[, 1]))
+      surv = leaf_cif_curves(Y_boot$Y[in_leaf],
+        cause = cause,
+        times = unique(Y$Y[, 1])
+      )
     )
   }
 
-  list(leaves = node, idY = Y_boot$id, Ytype = Y_boot$type, V_split = V_split,
-       hist_nodes = hist_nodes, Y_pred = Y_pred, boot = id_boot,
-       conv_issue = conv_issue, model_param = model_param)
+  list(
+    leaves = node, idY = Y_boot$id, Ytype = Y_boot$type, V_split = V_split,
+    hist_nodes = hist_nodes, Y_pred = Y_pred, boot = id_boot,
+    conv_issue = conv_issue, model_param = model_param
+  )
 }
 
 #' Data of some predictors for the subjects of a node
@@ -235,8 +246,10 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
 #' @noRd
 select_node_data <- function(input, ids, columns) {
   w <- which(input$id %in% ids)
-  out <- list(type = input$type, X = input$X[w, columns, drop = FALSE],
-              id = input$id[w])
+  out <- list(
+    type = input$type, X = input$X[w, columns, drop = FALSE],
+    id = input$id[w]
+  )
   if (input$type == "Longitudinal") {
     out$time <- input$time[w]
     out$model <- input$model[columns]
@@ -251,9 +264,11 @@ select_node_data <- function(input, ids, columns) {
 #' @keywords internal
 #' @noRd
 split_row_template <- function(is_surv) {
-  out <- data.frame(type = character(), id_node = integer(), var_split = integer(),
-                    feature = integer(), threshold = numeric(), N = integer(),
-                    stringsAsFactors = FALSE)
+  out <- data.frame(
+    type = character(), id_node = integer(), var_split = integer(),
+    feature = integer(), threshold = numeric(), N = integer(),
+    stringsAsFactors = FALSE
+  )
   if (is_surv) out$Nevent <- integer()
   out
 }
@@ -263,9 +278,11 @@ split_row_template <- function(is_surv) {
 #' @keywords internal
 #' @noRd
 split_row <- function(type, id_node, var_split, feature, threshold, N, Nevent = NULL) {
-  out <- data.frame(type = type, id_node = id_node, var_split = var_split,
-                    feature = feature, threshold = threshold, N = N,
-                    stringsAsFactors = FALSE)
+  out <- data.frame(
+    type = type, id_node = id_node, var_split = var_split,
+    feature = feature, threshold = threshold, N = N,
+    stringsAsFactors = FALSE
+  )
   if (!is.null(Nevent)) out$Nevent <- Nevent
   out
 }
@@ -286,7 +303,6 @@ split_row <- function(type, id_node, var_split, feature, threshold, N, Nevent = 
 #' @keywords internal
 #' @noRd
 leaf_cif_curves <- function(y, cause, times) {
-
   datasurv <- data.frame(time_event = y[, 1], event = y[, 2])
   fit <- prodlim(Hist(time_event, event) ~ 1, data = datasurv, type = "risk")
 

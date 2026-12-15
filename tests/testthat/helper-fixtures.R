@@ -33,9 +33,9 @@ pbc2_prepared <- function() {
 }
 
 pbc2_time_model <- list(
-  serBilir = list(fixed = serBilir ~ time, random = ~ time),
+  serBilir = list(fixed = serBilir ~ time, random = ~time),
   SGOT = list(fixed = SGOT ~ time + I(time^2), random = ~ time + I(time^2)),
-  albumin = list(fixed = albumin ~ time, random = ~ time)
+  albumin = list(fixed = albumin ~ time, random = ~time)
 )
 
 surv_inputs <- function(single_event = FALSE) {
@@ -79,7 +79,7 @@ fixture_surv_single <- function() {
 # data_simu1: numeric outcome ----------------------------------------------
 
 simu_time_model <- lapply(paste0("marker", 1:3), function(x) {
-  list(fixed = stats::reformulate("time", response = x), random = ~ time)
+  list(fixed = stats::reformulate("time", response = x), random = ~time)
 })
 names(simu_time_model) <- paste0("marker", 1:3)
 

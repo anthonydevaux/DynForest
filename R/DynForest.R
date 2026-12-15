@@ -79,38 +79,54 @@
 #' set.seed(1234)
 #' id <- unique(pbc2$id)
 #' id_sample <- sample(id, 100)
-#' id_row <- which(pbc2$id%in%id_sample)
+#' id_row <- which(pbc2$id %in% id_sample)
 #'
-#' pbc2_train <- pbc2[id_row,]
+#' pbc2_train <- pbc2[id_row, ]
 #'
-#  Build longitudinal data
-#' timeData_train <- pbc2_train[,c("id","time",
-#'                                 "serBilir","SGOT",
-#'                                 "albumin","alkaline")]
+#' # Build longitudinal data
+#' timeData_train <- pbc2_train[, c(
+#'   "id", "time",
+#'   "serBilir", "SGOT",
+#'   "albumin", "alkaline"
+#' )]
 #'
 #' # Create object with longitudinal association for each predictor
-#' timeVarModel <- list(serBilir = list(fixed = serBilir ~ time,
-#'                                      random = ~ time),
-#'                      SGOT = list(fixed = SGOT ~ time + I(time^2),
-#'                                  random = ~ time + I(time^2)),
-#'                      albumin = list(fixed = albumin ~ time,
-#'                                     random = ~ time),
-#'                      alkaline = list(fixed = alkaline ~ time,
-#'                                      random = ~ time))
+#' timeVarModel <- list(
+#'   serBilir = list(
+#'     fixed = serBilir ~ time,
+#'     random = ~time
+#'   ),
+#'   SGOT = list(
+#'     fixed = SGOT ~ time + I(time^2),
+#'     random = ~ time + I(time^2)
+#'   ),
+#'   albumin = list(
+#'     fixed = albumin ~ time,
+#'     random = ~time
+#'   ),
+#'   alkaline = list(
+#'     fixed = alkaline ~ time,
+#'     random = ~time
+#'   )
+#' )
 #'
 #' # Build fixed data
-#' fixedData_train <- unique(pbc2_train[,c("id","age","drug","sex")])
+#' fixedData_train <- unique(pbc2_train[, c("id", "age", "drug", "sex")])
 #'
 #' # Build outcome data
-#' Y <- list(type = "surv",
-#'           Y = unique(pbc2_train[,c("id","years","event")]))
+#' Y <- list(
+#'   type = "surv",
+#'   Y = unique(pbc2_train[, c("id", "years", "event")])
+#' )
 #'
 #' # Run dynforest function
-#' res_dyn <- dynforest(timeData = timeData_train, fixedData = fixedData_train,
-#'                      timeVar = "time", idVar = "id",
-#'                      timeVarModel = timeVarModel, Y = Y,
-#'                      ntree = 50, nodesize = 5, minsplit = 5,
-#'                      cause = 2, ncores = 2, seed = 1234)
+#' res_dyn <- dynforest(
+#'   timeData = timeData_train, fixedData = fixedData_train,
+#'   timeVar = "time", idVar = "id",
+#'   timeVarModel = timeVarModel, Y = Y,
+#'   ntree = 50, nodesize = 5, minsplit = 5,
+#'   cause = 2, ncores = 2, seed = 1234
+#' )
 #' }
 #' @export
 dynforest <- function(timeData = NULL, fixedData = NULL,
@@ -120,8 +136,7 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
                       nsplit_option = "quantile",
                       ncores = NULL,
                       seed = 1234,
-                      verbose = TRUE){
-
+                      verbose = TRUE) {
   start_time <- Sys.time()
 
   # tibbles are converted to data frames
@@ -129,27 +144,29 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
   if (!is.null(fixedData)) fixedData <- as.data.frame(fixedData)
   if (!is.null(Y$Y)) Y$Y <- as.data.frame(Y$Y)
 
-  if (is.null(mtry)){
-    mtry <- round(sqrt(ifelse(!is.null(timeData), ncol(timeData)-2, 0) +
-                         ifelse(!is.null(fixedData), ncol(fixedData)-1, 0)))
+  if (is.null(mtry)) {
+    mtry <- round(sqrt(ifelse(!is.null(timeData), ncol(timeData) - 2, 0) +
+      ifelse(!is.null(fixedData), ncol(fixedData) - 1, 0)))
   }
 
   # checking function
-  checking(timeData = timeData, fixedData = fixedData,
-           idVar = idVar, timeVar = timeVar, timeVarModel = timeVarModel, Y = Y,
-           ntree = ntree, mtry = mtry, nodesize = nodesize, minsplit = minsplit,
-           cause = cause)
+  checking(
+    timeData = timeData, fixedData = fixedData,
+    idVar = idVar, timeVar = timeVar, timeVarModel = timeVarModel, Y = Y,
+    ntree = ntree, mtry = mtry, nodesize = nodesize, minsplit = minsplit,
+    cause = cause
+  )
 
   # Predictors, sorted by subject (and time)
   Longitudinal <- Numeric <- Factor <- NULL
 
-  if (!is.null(timeData)){
-    timeData <- timeData[order(timeData[,idVar], timeData[,timeVar]), c(idVar, timeVar, names(timeVarModel))]
+  if (!is.null(timeData)) {
+    timeData <- timeData[order(timeData[, idVar], timeData[, timeVar]), c(idVar, timeVar, names(timeVarModel))]
     Longitudinal <- longitudinal_input(timeData, idVar, timeVar, model = timeVarModel)
   }
 
-  if (!is.null(fixedData)){
-    fixedData <- fixedData[order(fixedData[,idVar]),]
+  if (!is.null(fixedData)) {
+    fixedData <- fixedData[order(fixedData[, idVar]), ]
     fixed <- fixed_inputs(fixedData, idVar)
     Numeric <- fixed$Numeric
     Factor <- fixed$Factor
@@ -167,23 +184,24 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
   }
 
   # Outcome
-  Y$Y <- Y$Y[order(Y$Y[,idVar]),]
-  Y <- list(type = Y$type,
-            id = Y$Y[,idVar],
-            Y = Y$Y)
+  Y$Y <- Y$Y[order(Y$Y[, idVar]), ]
+  Y <- list(
+    type = Y$type,
+    id = Y$Y[, idVar],
+    Y = Y$Y
+  )
 
-  if (Y$type=="surv"){
+  if (Y$type == "surv") {
+    causes <- sort(unique(Y$Y[which(Y$Y[, 3] != 0), 3]))
 
-    causes <- sort(unique(Y$Y[which(Y$Y[,3]!=0),3]))
-
-    if (length(unique(Y$Y[,3]))>2){
-      Y$Y <- survival::Surv(Y$Y[,2], factor(Y$Y[,3]))
+    if (length(unique(Y$Y[, 3])) > 2) {
+      Y$Y <- survival::Surv(Y$Y[, 2], factor(Y$Y[, 3]))
       Y$comp <- TRUE
-    }else{
-      Y$Y <- survival::Surv(Y$Y[,2], Y$Y[,3])
+    } else {
+      Y$Y <- survival::Surv(Y$Y[, 2], Y$Y[, 3])
       Y$comp <- FALSE
     }
-  }else{
+  } else {
     Y$Y <- Y$Y[, setdiff(names(Y$Y), idVar)]
   }
 
@@ -192,29 +210,37 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
   # Grow the trees
   rf <- with_ncores(ncores, {
     ncores <- n_workers()
-    rf_shape_para(Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor,
-                  timeVar = timeVar, Y = Y,
-                  mtry = mtry, ntree = ntree,
-                  nsplit_option = nsplit_option,
-                  nodesize = nodesize, minsplit = minsplit,
-                  cause = cause, seed = seed, verbose = verbose)
+    rf_shape_para(
+      Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor,
+      timeVar = timeVar, Y = Y,
+      mtry = mtry, ntree = ntree,
+      nsplit_option = nsplit_option,
+      nodesize = nodesize, minsplit = minsplit,
+      cause = cause, seed = seed, verbose = verbose
+    )
   })
 
   data <- list(Longitudinal = Longitudinal, Factor = Factor, Numeric = Numeric, Y = Y)
-  Inputs <- list(Longitudinal = names(Longitudinal$X), Numeric = names(Numeric$X),
-                 Factor = names(Factor$X))
+  Inputs <- list(
+    Longitudinal = names(Longitudinal$X), Numeric = names(Numeric$X),
+    Factor = names(Factor$X)
+  )
 
-  if (Y$type == "surv"){
-    out <- list(data = data, rf = rf, type = Y$type, timeVar = timeVar,
-                times = sort(unique(c(0,Y$Y[,1]))), cause = cause, causes = causes,
-                Inputs = Inputs, Longitudinal.model = Longitudinal$model,
-                param = list(mtry = mtry, nodesize = nodesize, minsplit = minsplit, ntree = ntree),
-                ncores = ncores, comput.time = Sys.time() - start_time)
-  }else{
-    out <- list(data = data, rf = rf, type = Y$type, timeVar = timeVar, levels = Ylevels,
-                Inputs = Inputs, Longitudinal.model = Longitudinal$model,
-                param = list(mtry = mtry, nodesize = nodesize, minsplit = NULL, ntree = ntree),
-                ncores = ncores, comput.time = Sys.time() - start_time)
+  if (Y$type == "surv") {
+    out <- list(
+      data = data, rf = rf, type = Y$type, timeVar = timeVar,
+      times = sort(unique(c(0, Y$Y[, 1]))), cause = cause, causes = causes,
+      Inputs = Inputs, Longitudinal.model = Longitudinal$model,
+      param = list(mtry = mtry, nodesize = nodesize, minsplit = minsplit, ntree = ntree),
+      ncores = ncores, comput.time = Sys.time() - start_time
+    )
+  } else {
+    out <- list(
+      data = data, rf = rf, type = Y$type, timeVar = timeVar, levels = Ylevels,
+      Inputs = Inputs, Longitudinal.model = Longitudinal$model,
+      param = list(mtry = mtry, nodesize = nodesize, minsplit = NULL, ntree = ntree),
+      ncores = ncores, comput.time = Sys.time() - start_time
+    )
   }
 
   class(out) <- c("dynforest")

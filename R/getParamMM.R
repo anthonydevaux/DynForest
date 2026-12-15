@@ -8,8 +8,7 @@
 #'
 #' @keywords internal
 #' @noRd
-getParamMM <- function(current_node, markers, params){
-
+getParamMM <- function(current_node, markers, params) {
   starting_node_chr <- as.character(current_node)
   params[[starting_node_chr]] <- rep(list(NA), length(markers))
   names(params[[starting_node_chr]]) <- markers
@@ -28,5 +27,4 @@ getParamMM <- function(current_node, markers, params){
   }
 
   return(params)
-
 }

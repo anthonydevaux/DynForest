@@ -24,8 +24,10 @@ test_that("compute_vimp (factor) matches reference", {
 test_that("predict (factor) matches reference", {
   skip_on_cran()
   d <- factor_inputs()
-  pred <- predict(fixture_factor(), timeData = d$timeData_test,
-                  fixedData = d$fixedData_test,
-                  idVar = "id", timeVar = "time", t0 = 4)
+  pred <- predict(fixture_factor(),
+    timeData = d$timeData_test,
+    fixedData = d$fixedData_test,
+    idVar = "id", timeVar = "time", t0 = 4
+  )
   expect_reference(canon_pred(pred), "factor_pred")
 })

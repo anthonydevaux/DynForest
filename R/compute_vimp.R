@@ -37,61 +37,75 @@
 #' set.seed(1234)
 #' id <- unique(pbc2$id)
 #' id_sample <- sample(id, 100)
-#' id_row <- which(pbc2$id%in%id_sample)
+#' id_row <- which(pbc2$id %in% id_sample)
 #'
-#' pbc2_train <- pbc2[id_row,]
+#' pbc2_train <- pbc2[id_row, ]
 #'
-#  Build longitudinal data
-#' timeData_train <- pbc2_train[,c("id","time",
-#'                                 "serBilir","SGOT",
-#'                                 "albumin","alkaline")]
+#' # Build longitudinal data
+#' timeData_train <- pbc2_train[, c(
+#'   "id", "time",
+#'   "serBilir", "SGOT",
+#'   "albumin", "alkaline"
+#' )]
 #'
 #' # Create object with longitudinal association for each predictor
-#' timeVarModel <- list(serBilir = list(fixed = serBilir ~ time,
-#'                                      random = ~ time),
-#'                      SGOT = list(fixed = SGOT ~ time + I(time^2),
-#'                                  random = ~ time + I(time^2)),
-#'                      albumin = list(fixed = albumin ~ time,
-#'                                     random = ~ time),
-#'                      alkaline = list(fixed = alkaline ~ time,
-#'                                      random = ~ time))
+#' timeVarModel <- list(
+#'   serBilir = list(
+#'     fixed = serBilir ~ time,
+#'     random = ~time
+#'   ),
+#'   SGOT = list(
+#'     fixed = SGOT ~ time + I(time^2),
+#'     random = ~ time + I(time^2)
+#'   ),
+#'   albumin = list(
+#'     fixed = albumin ~ time,
+#'     random = ~time
+#'   ),
+#'   alkaline = list(
+#'     fixed = alkaline ~ time,
+#'     random = ~time
+#'   )
+#' )
 #'
 #' # Build fixed data
-#' fixedData_train <- unique(pbc2_train[,c("id","age","drug","sex")])
+#' fixedData_train <- unique(pbc2_train[, c("id", "age", "drug", "sex")])
 #'
 #' # Build outcome data
-#' Y <- list(type = "surv",
-#'           Y = unique(pbc2_train[,c("id","years","event")]))
+#' Y <- list(
+#'   type = "surv",
+#'   Y = unique(pbc2_train[, c("id", "years", "event")])
+#' )
 #'
 #' # Run dynforest function
-#' res_dyn <- dynforest(timeData = timeData_train, fixedData = fixedData_train,
-#'                      timeVar = "time", idVar = "id",
-#'                      timeVarModel = timeVarModel, Y = Y,
-#'                      ntree = 50, nodesize = 5, minsplit = 5,
-#'                      cause = 2, ncores = 2, seed = 1234)
+#' res_dyn <- dynforest(
+#'   timeData = timeData_train, fixedData = fixedData_train,
+#'   timeVar = "time", idVar = "id",
+#'   timeVarModel = timeVarModel, Y = Y,
+#'   ntree = 50, nodesize = 5, minsplit = 5,
+#'   cause = 2, ncores = 2, seed = 1234
+#' )
 #'
 #' # Compute VIMP statistic
 #' res_dyn_VIMP <- compute_vimp(dynforest_obj = res_dyn, ncores = 2, seed = 1234)
-#'
 #' }
 compute_vimp <- function(dynforest_obj, IBS.min = 0, IBS.max = NULL,
-                         ncores = NULL, seed = 1234){
-
-  if (!methods::is(dynforest_obj,"dynforest")){
+                         ncores = NULL, seed = 1234) {
+  if (!methods::is(dynforest_obj, "dynforest")) {
     cli_abort(c(
       "{.var dynforest_obj} must be a dynforest object",
       "x" = "You've supplied a {.cls {class(dynforest_obj)}} object"
     ))
   }
 
-  if (dynforest_obj$type=="surv"){
-    if (is.null(IBS.max)){
-      IBS.max <- max(dynforest_obj$data$Y$Y[,1])
+  if (dynforest_obj$type == "surv") {
+    if (is.null(IBS.max)) {
+      IBS.max <- max(dynforest_obj$data$Y$Y[, 1])
     }
   }
 
   rf <- dynforest_obj
-  Inputs <- names(rf$Inputs[!sapply(rf$Inputs,is.null)])
+  Inputs <- names(rf$Inputs[!sapply(rf$Inputs, is.null)])
 
   # One permutation scenario per predictor: list(input, column, values).
   # Permutations are drawn in the main session so that results do not depend
@@ -102,8 +116,10 @@ compute_vimp <- function(dynforest_obj, IBS.min = 0, IBS.max = NULL,
       X <- rf$data[[input]]$X
       for (p in seq_len(ncol(X))) {
         scenarios[[length(scenarios) + 1]] <- list(
-          list(input = input, column = p,
-               values = permute_column(X[, p], input))
+          list(
+            input = input, column = p,
+            values = permute_column(X[, p], input)
+          )
         )
       }
     }
@@ -113,27 +129,33 @@ compute_vimp <- function(dynforest_obj, IBS.min = 0, IBS.max = NULL,
   # OOB error of each tree on original data (first column) and permuted data
   err <- with_ncores(ncores, {
     oob_error_scenarios(rf, c(list(list()), scenarios),
-                        IBS.min = IBS.min, IBS.max = IBS.max)
+      IBS.min = IBS.min, IBS.max = IBS.max
+    )
   })
   tree_oob_err <- err[, 1]
   vimp <- apply(err[, -1, drop = FALSE], 2, function(e) mean(e - tree_oob_err))
 
   importance_of <- function(input) {
-    if (!is.element(input, Inputs)) return(NULL)
+    if (!is.element(input, Inputs)) {
+      return(NULL)
+    }
     as.vector(vimp[scenario_input == input])
   }
 
-  Importance <- list(Longitudinal = importance_of("Longitudinal"),
-                     Numeric = importance_of("Numeric"),
-                     Factor = importance_of("Factor"))
+  Importance <- list(
+    Longitudinal = importance_of("Longitudinal"),
+    Numeric = importance_of("Numeric"),
+    Factor = importance_of("Factor")
+  )
 
-  out <- list(Inputs = dynforest_obj$Inputs,
-              Importance = Importance,
-              tree_oob_err = tree_oob_err,
-              IBS.range = c(IBS.min, IBS.max))
+  out <- list(
+    Inputs = dynforest_obj$Inputs,
+    Importance = Importance,
+    tree_oob_err = tree_oob_err,
+    IBS.range = c(IBS.min, IBS.max)
+  )
 
   class(out) <- c("dynforestvimp")
 
   return(out)
-
 }

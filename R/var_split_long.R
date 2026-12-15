@@ -15,7 +15,6 @@
 #' @noRd
 var_split_long <- function(X, Y, timeVar = NULL, nsplit_option = "quantile",
                            cause = 1, nodesize = 1, init = NULL) {
-
   n_markers <- ncol(X$X)
   best_by_marker <- vector("list", n_markers)
   best_feature <- rep(NA_integer_, n_markers)
@@ -27,13 +26,14 @@ var_split_long <- function(X, Y, timeVar = NULL, nsplit_option = "quantile",
   node_ids <- unique(Y$id)
 
   for (i in seq_len(n_markers)) {
-
     marker <- colnames(X$X)[i]
     model <- X$model[[i]]
     model_var <- unique(c(all.vars(model$fixed), all.vars(model$random)))
 
-    data_model <- data.frame(id = match(X$id, node_ids), time = X$time,
-                             X$X[, , drop = FALSE])
+    data_model <- data.frame(
+      id = match(X$id, node_ids), time = X$time,
+      X$X[, , drop = FALSE]
+    )
     colnames(data_model)[which(colnames(data_model) == "time")] <- timeVar
     data_model <- data_model[, c("id", model_var)]
 
@@ -54,8 +54,10 @@ var_split_long <- function(X, Y, timeVar = NULL, nsplit_option = "quantile",
     # Random effects of the subjects of the node (NA when they cannot be
     # computed), one column per random effect
     re <- fit$predRE
-    RE <- as.data.frame(matrix(NA_real_, nrow = length(node_ids), ncol = ncol(re) - 1,
-                               dimnames = list(NULL, colnames(re)[-1])))
+    RE <- as.data.frame(matrix(NA_real_,
+      nrow = length(node_ids), ncol = ncol(re) - 1,
+      dimnames = list(NULL, colnames(re)[-1])
+    ))
     RE[re$id, ] <- re[, -1]
 
     # Scale of each random effect on the marker, to detect degenerate ones
@@ -65,19 +67,22 @@ var_split_long <- function(X, Y, timeVar = NULL, nsplit_option = "quantile",
     best_by_feature <- vector("list", ncol(RE))
     for (k in seq_len(ncol(RE))) {
       if (!all(is.na(RE[, k])) &&
-          !is_degenerate_feature(RE[, k], re_scale[k], sigma)) {
+        !is_degenerate_feature(RE[, k], re_scale[k], sigma)) {
         best_by_feature[k] <- list(best_threshold(RE[, k], Y,
-                                                  nsplit_option = nsplit_option,
-                                                  cause = cause, nodesize = nodesize))
+          nsplit_option = nsplit_option,
+          cause = cause, nodesize = nodesize
+        ))
       }
     }
 
     best <- select_best_split(best_by_feature)
     if (!best$Pure) {
       best_feature[i] <- best$variable
-      best_by_marker[[i]] <- list(split = best$split, impur = best$impur,
-                                  imp_list = best$impur_list,
-                                  threshold = best$threshold)
+      best_by_marker[[i]] <- list(
+        split = best$split, impur = best$impur,
+        imp_list = best$impur_list,
+        threshold = best$threshold
+      )
     }
   }
 
@@ -86,8 +91,10 @@ var_split_long <- function(X, Y, timeVar = NULL, nsplit_option = "quantile",
     return(out)
   }
 
-  c(out, list(model_param = list(model_param[[out$variable]]),
-              conv_issue = conv_issue, init = init))
+  c(out, list(
+    model_param = list(model_param[[out$variable]]),
+    conv_issue = conv_issue, init = init
+  ))
 }
 
 #' Fit the mixed model of a marker at a node
@@ -105,15 +112,18 @@ var_split_long <- function(X, Y, timeVar = NULL, nsplit_option = "quantile",
 #' @keywords internal
 #' @noRd
 fit_node_model <- function(model, data, init) {
-
   fit <- function(B = NULL) {
     tryCatch(
       if (is.null(B)) {
-        hlme(fixed = model$fixed, random = model$random, subject = "id",
-             data = data, maxiter = 100, verbose = FALSE)
+        hlme(
+          fixed = model$fixed, random = model$random, subject = "id",
+          data = data, maxiter = 100, verbose = FALSE
+        )
       } else {
-        hlme(fixed = model$fixed, random = model$random, subject = "id",
-             data = data, B = B, maxiter = 100, verbose = FALSE)
+        hlme(
+          fixed = model$fixed, random = model$random, subject = "id",
+          data = data, B = B, maxiter = 100, verbose = FALSE
+        )
       },
       error = function(e) NULL
     )
@@ -141,10 +151,12 @@ fit_node_model <- function(model, data, init) {
 #' @noRd
 node_model_param <- function(fit) {
   n <- fit$N
-  list(beta = fit$best[(n[1] + 1):n[2]],
-       varcov = fit$best[(n[1] + n[2] + 1):(n[1] + n[2] + n[3])],
-       stderr = utils::tail(fit$best, n = 1),
-       idea0 = fit$idea0)
+  list(
+    beta = fit$best[(n[1] + 1):n[2]],
+    varcov = fit$best[(n[1] + n[2] + 1):(n[1] + n[2] + n[3])],
+    stderr = utils::tail(fit$best, n = 1),
+    idea0 = fit$idea0
+  )
 }
 
 #' Scale of each random effect on the marker

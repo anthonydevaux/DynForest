@@ -38,10 +38,14 @@ test_that("compute_vimp (competing risks) matches reference", {
 test_that("compute_gvimp (competing risks) matches reference", {
   skip_on_cran()
   skip_if_dev_build()
-  group <- list(liver = c("serBilir", "SGOT", "albumin"),
-                patient = c("age", "drug", "sex"))
-  gvimp <- compute_gvimp(fixture_surv_cr(), group = group,
-                         ncores = 2, seed = 1234)
+  group <- list(
+    liver = c("serBilir", "SGOT", "albumin"),
+    patient = c("age", "drug", "sex")
+  )
+  gvimp <- compute_gvimp(fixture_surv_cr(),
+    group = group,
+    ncores = 2, seed = 1234
+  )
   expect_s3_class(gvimp, "dynforestgvimp")
   expect_reference(canon_gvimp(gvimp), "surv_cr_gvimp")
 })
@@ -65,14 +69,18 @@ test_that("predict (competing risks) matches reference", {
   d <- surv_inputs(single_event = FALSE)
   res <- fixture_surv_cr()
 
-  pred <- predict(res, timeData = d$timeData_test, fixedData = d$fixedData_test,
-                  idVar = "id", timeVar = "time")
+  pred <- predict(res,
+    timeData = d$timeData_test, fixedData = d$fixedData_test,
+    idVar = "id", timeVar = "time"
+  )
   expect_s3_class(pred, "dynforestpred")
   expect_reference(canon_pred(pred), "surv_cr_pred")
 
-  pred_t0 <- predict(res, timeData = d$timeData_test,
-                     fixedData = d$fixedData_test,
-                     idVar = "id", timeVar = "time", t0 = 2)
+  pred_t0 <- predict(res,
+    timeData = d$timeData_test,
+    fixedData = d$fixedData_test,
+    idVar = "id", timeVar = "time", t0 = 2
+  )
   expect_reference(canon_pred(pred_t0), "surv_cr_pred_t0")
 })
 

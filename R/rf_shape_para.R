@@ -24,18 +24,21 @@
 rf_shape_para <- function(Longitudinal = NULL, Numeric = NULL, Factor = NULL,
                           timeVar = NULL, Y, mtry, ntree,
                           nsplit_option = "quantile", nodesize = 1, minsplit = 2, cause = 1,
-                          seed = 1234, verbose = TRUE){
-
+                          seed = 1234, verbose = TRUE) {
   grow <- function(i) {
-    grow_tree(Y = Y, Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor,
-              timeVar = timeVar, mtry = mtry, nsplit_option = nsplit_option,
-              nodesize = nodesize, minsplit = minsplit, cause = cause)
+    grow_tree(
+      Y = Y, Longitudinal = Longitudinal, Numeric = Numeric, Factor = Factor,
+      timeVar = timeVar, mtry = mtry, nsplit_option = nsplit_option,
+      nodesize = nodesize, minsplit = minsplit, cause = cause
+    )
   }
 
   # One independent L'Ecuyer-CMRG stream per tree, derived from `seed`:
   # results do not depend on the number of workers
-  trees <- parallel_lapply(seq_len(ntree), grow, seed = seed,
-                           progress = verbose)
+  trees <- parallel_lapply(seq_len(ntree), grow,
+    seed = seed,
+    progress = verbose
+  )
 
   simplify2array(trees, higher = FALSE)
 }

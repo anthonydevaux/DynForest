@@ -21,7 +21,7 @@
 with_ncores <- function(ncores, expr) {
   if (!is.null(ncores)) {
     if (!is.numeric(ncores) || length(ncores) != 1L || is.na(ncores) ||
-        ncores < 1) {
+      ncores < 1) {
       cli_abort("{.arg ncores} must be a single positive integer or NULL.")
     }
     ncores <- as.integer(ncores)
@@ -51,13 +51,16 @@ preserve_rng <- function(expr) {
   if (had_seed) {
     old_seed <- get(".Random.seed", envir = genv, inherits = FALSE)
   }
-  on.exit({
-    if (had_seed) {
-      assign(".Random.seed", old_seed, envir = genv)
-    } else if (exists(".Random.seed", envir = genv, inherits = FALSE)) {
-      rm(".Random.seed", envir = genv)
-    }
-  }, add = TRUE)
+  on.exit(
+    {
+      if (had_seed) {
+        assign(".Random.seed", old_seed, envir = genv)
+      } else if (exists(".Random.seed", envir = genv, inherits = FALSE)) {
+        rm(".Random.seed", envir = genv)
+      }
+    },
+    add = TRUE
+  )
   force(expr)
 }
 

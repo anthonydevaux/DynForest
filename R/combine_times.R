@@ -11,9 +11,8 @@
 #'
 #' @keywords internal
 #' @noRd
-combine_times <- function(pred, newtimes, type = "surv"){
-
-  newtimes <- unique(sort(c(0,newtimes, pred$times)))
+combine_times <- function(pred, newtimes, type = "surv") {
+  newtimes <- unique(sort(c(0, newtimes, pred$times)))
 
   traj <- pred$traj[match(newtimes, pred$times)]
 
@@ -21,17 +20,16 @@ combine_times <- function(pred, newtimes, type = "surv"){
   last_obs <- cummax(seq_along(traj) * !is.na(traj))
   traj[last_obs > 0] <- traj[last_obs[last_obs > 0]]
 
-  if (any(is.na(traj))){
-    if (type == "surv"){
+  if (any(is.na(traj))) {
+    if (type == "surv") {
       traj[which(is.na(traj))] <- 1
     }
-    if (type == "risk"){
+    if (type == "risk") {
       traj[which(is.na(traj))] <- 0
     }
   }
 
   data.frame(times = newtimes, traj = traj)
-
 }
 
 #' Cumulative incidence curve of a given cause in a leaf
