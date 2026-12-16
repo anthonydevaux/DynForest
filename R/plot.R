@@ -150,7 +150,7 @@ plot.dynforest <- function(x, tree = NULL, nodes = NULL, id = NULL, max_tree = N
   }
 
   if (!is.null(tree)) {
-    if (!inherits(tree, "numeric")) {
+    if (!is.numeric(tree)) {
       cli_abort(c(
         "{.var tree} must be a numeric object containing the tree identifier",
         "x" = "You've supplied a {.cls {class(tree)}} object"
@@ -165,7 +165,7 @@ plot.dynforest <- function(x, tree = NULL, nodes = NULL, id = NULL, max_tree = N
     }
 
     if (all(!is.null(nodes))) {
-      if (!all(inherits(nodes, "numeric"))) {
+      if (!is.numeric(nodes)) {
         cli_abort(c(
           "{.var nodes} must be a numeric vector containing the node identifiers",
           "x" = "You've supplied a {.cls {class(nodes)}} object"

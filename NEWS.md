@@ -1,4 +1,4 @@
-# DynForest (development version)
+# DynForest 1.3.0
 
 ## Breaking changes
 
@@ -6,6 +6,11 @@
     tree, derived from `seed`. Results are reproducible whatever the number of
     cores, but forests grown with a given `seed` differ from those of
     previous versions. `seed = 0` no longer gives identical trees.
+*   Forests grown with previous versions can still be used with all the
+    functions of the package. Their predictions can differ slightly for
+    subjects reaching a node split on a random effect estimated at (nearly)
+    zero variance: such splits are on floating-point noise (see Bug fixes),
+    so a new subject could be sent either way.
 
 ## Performance
 
@@ -54,6 +59,8 @@
     that noise.
 *   `dynforest()` failed with mixed models including a single random effect
     (e.g. `random = ~ 1`).
+*   `get_tree()`, `get_treenodes()` and `plot()` rejected integer tree and node
+    identifiers (e.g. `tree = 1L`).
 *   Fixed the code of the regression vignette (unnamed `timeVarModel`) and of
     the classification vignette (`compute_vimp()` called on a
     `compute_ooberror()` object), and updated all vignette outputs.
