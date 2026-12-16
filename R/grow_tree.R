@@ -148,7 +148,7 @@ grow_tree <- function(Y, Longitudinal = NULL, Numeric = NULL, Factor = NULL,
 
       if (!is_leaf) {
         impurities <- vapply(candidates, function(cand) cand$impur, numeric(1))
-        best_type <- names(candidates)[which.min(impurities)]
+        best_type <- names(candidates)[which_min_tied(impurities)]
         best <- candidates[[best_type]]
         X_best <- node_data[[best_type]]
         best_pred <- drawn[[best_type]][best$variable]

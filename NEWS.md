@@ -7,6 +7,21 @@
     cores, but forests grown with a given `seed` differ from those of
     previous versions. `seed = 0` no longer gives identical trees.
 
+## Performance
+
+*   With a survival outcome, the splitting tests (Fine & Gray test for
+    competing events, log-rank test otherwise) are now computed by
+    `DynForest` for all the candidate partitions of a node at once, instead
+    of one call to `cmprsk::crr()` or `survival::survdiff()` per partition.
+    They give the same statistics (to rounding), and the Fine & Gray part of
+    tree building is about 6 times faster. `cmprsk` is no longer a
+    dependency.
+*   Candidate splits whose impurities are equal up to rounding errors are now
+    always resolved in favour of the first candidate. Previously, the choice
+    between such splits (e.g. the same partition obtained from two
+    predictors) depended on the last bits of the statistic, so a few nodes of
+    survival forests may differ from previous versions.
+
 ## Parallel computation
 
 *   Parallel computation now relies on the `future` framework (`future.apply`)

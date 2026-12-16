@@ -48,21 +48,29 @@ best_threshold <- function(x, Y, nsplit_option = "quantile", cause = 1,
     return(NULL)
   }
 
-  partitions <- lapply(thresholds, function(threshold) {
-    split <- ifelse(x <= threshold, 1, 2)
-    if (length(unique(split)) > 1 && all(table(split) >= nodesize)) {
-      res <- impurity_split(Y, split, cause = cause)
-      list(split = split, impur = res$impur, imp_list = res$imp_list)
-    } else {
-      list(split = split, impur = Inf, imp_list = list(Inf, Inf))
-    }
+  splits <- vapply(
+    thresholds, function(threshold) ifelse(x <= threshold, 1, 2),
+    numeric(length(x))
+  )
+  splits <- matrix(splits, nrow = length(x))
+  valid <- apply(splits, 2, function(split) {
+    length(unique(split)) > 1 && all(table(split) >= nodesize)
   })
+
+  # all the valid partitions are evaluated at once
+  partitions <- rep(list(list(impur = Inf, imp_list = list(Inf, Inf))), length(thresholds))
+  if (any(valid)) {
+    partitions[valid] <- impurity_splits(Y, splits[, valid, drop = FALSE], cause = cause)
+  }
 
   impurities <- vapply(partitions, function(p) p$impur, numeric(1))
   if (!any(impurities != Inf)) {
     return(NULL)
   }
 
-  best <- which.min(impurities)
-  c(partitions[[best]], threshold = unname(thresholds[best]))
+  best <- which_min_tied(impurities)
+  c(
+    list(split = splits[, best]), partitions[[best]][c("impur", "imp_list")],
+    threshold = unname(thresholds[best])
+  )
 }

@@ -51,14 +51,34 @@ select_best_split <- function(candidates, variable_summary = NULL) {
     return(list(Pure = TRUE))
   }
 
-  best <- which.min(impurities)
+  best <- which_min_tied(impurities)
   list(
     split = candidates[[best]]$split,
-    impur = min(impurities),
+    impur = impurities[best],
     impur_list = candidates[[best]]$imp_list,
     variable = best,
     variable_summary = if (is.null(variable_summary)) NA else variable_summary[best],
     threshold = candidates[[best]]$threshold,
     Pure = FALSE
   )
+}
+
+#' Index of the minimum, ties broken by the first element
+#'
+#' Values within a relative tolerance of the minimum are considered tied, so
+#' that candidate splits with mathematically equal impurities (e.g. the same
+#' partition obtained from two predictors) are always resolved in favour of
+#' the first candidate, whatever the rounding errors of the computation.
+#'
+#' @param x Numeric vector (not all `NA`).
+#' @param tolerance Relative tolerance.
+#'
+#' @keywords internal
+#' @noRd
+which_min_tied <- function(x, tolerance = 1e-10) {
+  m <- min(x, na.rm = TRUE)
+  if (!is.finite(m)) {
+    return(which.min(x))
+  }
+  which(x <= m + tolerance * abs(m))[1]
 }

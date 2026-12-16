@@ -111,8 +111,10 @@ Argument `ncores` indicates the number of cores used to grow the trees in parall
 
 * `hlme()` function (from `lcmm` package [@proust_lima_estimation_2017]) to fit the mixed models for the time-dependent predictors defined in `timeData` and `timeVarModel` arguments
 * `Entropy()` function (from base package) to compute the Shannon entropy
-* `survdiff()` function (from `survival` package [@therneau_2022_survival]) to compute the log-rank statistic test
-* `crr()` function (from `cmprsk` package [@gray_cmprsk_2020]) to compute the Fine \& Gray statistic test
+* the log-rank statistic test, as computed by `survdiff()` function (from `survival` package [@therneau_2022_survival])
+* the Fine \& Gray statistic test, as computed by `crr()` function (from `cmprsk` package [@gray_cmprsk_2020])
+
+To speed up the building of the trees, `DynForest` computes these two statistic tests itself, for all the candidate partitions of a node at once.
 
 
 ## `predict()` function
