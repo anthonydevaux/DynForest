@@ -46,6 +46,7 @@ timeVarModel <- lapply(paste0("marker",seq(6)),
                          random <- ~ time
                          return(list(fixed = fixed, random = random))
                        })
+names(timeVarModel) <- paste0("marker",seq(6))
 fixedData_train <- unique(data_simu1[,c("id",
                                         "cont_covar1","cont_covar2",
                                         "bin_covar1","bin_covar2")])
@@ -100,16 +101,16 @@ Tuning parameters
 ---------------- 
 ---------------- 
 dynforest summary 
-	Average depth per tree: 9.06 
-	Average number of leaves per tree: 126.47 
+	Average depth per tree: 9.08 
+	Average number of leaves per tree: 127.05 
 	Average number of subjects per leaf: 1 
 ---------------- 
 Out-of-bag error based on Mean square error 
-	Out-of-bag error: 4.3713 
+	Out-of-bag error: 4.3728 
 ---------------- 
 Computation time 
 	Number of cores used: 7 
-	Time difference of 8.261093 mins
+	Time difference of 12.1129 mins
 ---------------- 
 ```
 
@@ -136,10 +137,10 @@ Individual predictions can be extracted using `print()` function:
 head(print(pred_dyn))
 
          1          2          3          4          5          6 
- 5.2184031 -1.2786887  0.8591368  1.5115312  5.2984117  7.9073981
+ 5.1124584 -1.4898774  0.2982438  1.4750525  5.2402479  7.5613706
 ```
 
-For instance, we predicted 5.22 for subject 1, -1.28 for subject 2 and 0.86 for subject 3.
+For instance, we predicted 5.11 for subject 1, -1.49 for subject 2 and 0.30 for subject 3.
 
 ## Predictiveness of the variables 
 

@@ -108,20 +108,20 @@ Tuning parameters
 ---------------- 
 ---------------- 
 dynforest summary 
-	Average depth per tree: 5.89 
-	Average number of leaves per tree: 16.81 
-	Average number of subjects per leaf: 5.72 
+	Average depth per tree: 5.86 
+	Average number of leaves per tree: 16.6 
+	Average number of subjects per leaf: 5.8 
 ---------------- 
 Out-of-bag error based on Missclassification 
-	Out-of-bag error: 0.2333 
+	Out-of-bag error: 0.2467 
 ---------------- 
 Computation time 
 	Number of cores used: 7 
-	Time difference of 2.87888 mins
+	Time difference of 4.108452 mins
 ---------------- 
 ```
 
-In this illustration, we built the random forest using 150 subjects because we only kept the subjects still at risk at landmark time at 4 years and split the dataset in $2/3$ for training and $1/3$ for testing. We have on average 5.7 subjects per leaf, and the average depth level per tree is 5.9. This random forest predicted the wrong outcome for 24\% of the subjects. The random forest performances can be optimized by choosing the `mtry` and `nodesize` hyperparameters that minimized the OOB missclassification.
+In this illustration, we built the random forest using 150 subjects because we only kept the subjects still at risk at landmark time at 4 years and split the dataset in $2/3$ for training and $1/3$ for testing. We have on average 5.8 subjects per leaf, and the average depth level per tree is 5.9. This random forest predicted the wrong outcome for 25\% of the subjects. The random forest performances can be optimized by choosing the `mtry` and `nodesize` hyperparameters that minimized the OOB missclassification.
 
 ## Prediction of the outcome
 
@@ -144,15 +144,15 @@ head(data.frame(pred = pred_dyn$pred_indiv,
                 proba = pred_dyn$pred_indiv_proba))
 
     pred proba
-101    0 0.945
-104    0 0.790
-106    1 0.600
-108    0 0.945
-112    1 0.575
-114    0 0.650
+101    0 0.955
+104    0 0.765
+106    1 0.665
+108    0 0.965
+112    1 0.510
+114    0 0.600
 ```
 
-As shown in this example, some predictions are made with varying confidence from 57.5\% for subject 112 to 94.5\% for subject 101. We predict for instance no event for subject 101 with a probability of 94.5\% and an event for subject 106 with a probability of 60.0\%.
+As shown in this example, some predictions are made with varying confidence from 51.0\% for subject 112 to 96.5\% for subject 108. We predict for instance no event for subject 101 with a probability of 95.5\% and an event for subject 106 with a probability of 66.5\%.
 
 ## Predictiveness variables
 
@@ -161,7 +161,7 @@ As shown in this example, some predictions are made with varying confidence from
 The most predictive variables can be identified using `compute_vimp()` and displayed using `plot()` function as follows:
   
 ```{r, eval = FALSE, echo = TRUE}
-res_dyn_VIMP <- compute_vimp(dynforest_obj = res_dyn_OOB, seed = 123)
+res_dyn_VIMP <- compute_vimp(dynforest_obj = res_dyn, seed = 123)
 plot(res_dyn_VIMP, PCT = TRUE)
 ```
 
@@ -169,7 +169,7 @@ plot(res_dyn_VIMP, PCT = TRUE)
 knitr::include_graphics("Figures/DynForestR_classi_VIMP.png")
 ```
 
-Again, we found that the most predictive variable is `serBilir`. When perturbating `serBilir`, the OOB prediction error was increased by 15\%.
+Again, we found that the most predictive variable is `serBilir`. When perturbating `serBilir`, the OOB prediction error was increased by 16\%.
 
 ### Minimal depth
 
@@ -189,6 +189,6 @@ plot_grid(p1, p2, labels = c("A", "B"))
 knitr::include_graphics("Figures/DynForestR_classi_mindepth.png")
 ```
 
-We observe that `serBilir` and `albumin` have the lowest minimal depth and are used to split the subjects in almost all the trees (199 and 196 out of 200 trees, respectively) (Figure 2A). Figure 2B provides further results. In particular, this graph shows that the random intercept (indicated by bi0) of `serBilir` and `albumin` are the earliest predictors used to split the subjects and are present in 193 and 190 out of 200 trees, respectively.
+We observe that `serBilir` and `albumin` have the lowest minimal depth and are used to split the subjects in almost all the trees (198 and 196 out of 200 trees, respectively) (Figure 2A). Figure 2B provides further results. In particular, this graph shows that the random intercept (indicated by bi0) of `serBilir` and `albumin` are the earliest predictors used to split the subjects and are present in 193 and 191 out of 200 trees, respectively.
 
 ## References

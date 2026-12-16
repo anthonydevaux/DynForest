@@ -13,7 +13,7 @@
     instead of `parallel`/`doParallel`/`foreach`/`doRNG`/`pbapply`. Any
     `future::plan()` can be used (several machines, HPC schedulers...).
 *   `ncores = NULL` (default) uses the backend set with `future::plan()`, or
-    all available cores but one (`future::availableCores(omit = 1)`, which
+    all available cores but one (`parallelly::availableCores(omit = 1)`, which
     respects scheduler limits) when no backend has been set.
 *   `compute_vimp()` and `compute_gvimp()` now evaluate all (predictor x tree)
     combinations in a single parallel call, so all cores are used whatever
@@ -39,6 +39,9 @@
     that noise.
 *   `dynforest()` failed with mixed models including a single random effect
     (e.g. `random = ~ 1`).
+*   Fixed the code of the regression vignette (unnamed `timeVarModel`) and of
+    the classification vignette (`compute_vimp()` called on a
+    `compute_ooberror()` object), and updated all vignette outputs.
 
 ## Minor changes
 
@@ -46,6 +49,7 @@
     the R session.
 *   Trees no longer store a copy of the outcome, making `dynforest` objects
     smaller and faster to send to parallel workers.
+*   `plot()` no longer uses the deprecated `ggplot2::aes_string()`.
 *   Added a regression test suite (`tests/testthat`, run with
     `Rscript dev/run_tests.R`).
 
