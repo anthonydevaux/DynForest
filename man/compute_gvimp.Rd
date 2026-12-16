@@ -22,7 +22,7 @@ compute_gvimp(
 
 \item{group}{A list of groups with the name of the predictors assigned in each group}
 
-\item{ncores}{Number of cores used for parallel computation. If \code{NULL} (default), the parallel backend set with \code{future::plan()} is used or, when no backend has been set, all available cores but one (\code{future::availableCores(omit = 1)}). Results do not depend on the number of cores.}
+\item{ncores}{Number of cores used for parallel computation. If \code{NULL} (default), the parallel backend set with \code{future::plan()} is used or, when no backend has been set, all available cores but one (\code{parallelly::availableCores(omit = 1)}). Results do not depend on the number of cores.}
 
 \item{seed}{Seed used to draw the permutations, to replicate results. The random number generator of the R session is left untouched.}
 }

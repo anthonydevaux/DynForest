@@ -8,7 +8,7 @@
 #' * `ncores = NULL` and the user has set a non-sequential `future::plan()`:
 #'   the user's plan is used as is (e.g. a cluster or an HPC scheduler).
 #' * `ncores = NULL` and the current plan is sequential (the default): all
-#'   available cores but one (`future::availableCores(omit = 1)`), which
+#'   available cores but one (`parallelly::availableCores(omit = 1)`), which
 #'   respects limits set by job schedulers and `mc.cores`.
 #'
 #' @param ncores Number of cores, or `NULL`.
@@ -32,7 +32,7 @@ with_ncores <- function(ncores, expr) {
     }
     on.exit(future::plan(old_plan), add = TRUE)
   } else if (inherits(future::plan(), "sequential")) {
-    n_available <- future::availableCores(omit = 1L)
+    n_available <- parallelly::availableCores(omit = 1L)
     if (n_available > 1L) {
       old_plan <- future::plan(future::multisession, workers = n_available)
       on.exit(future::plan(old_plan), add = TRUE)

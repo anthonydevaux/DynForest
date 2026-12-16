@@ -14,7 +14,7 @@
 #' @param minsplit (Only with survival outcome) Minimal number of events required to split the node. Cannot be smaller than 2.
 #' @param nsplit_option A character indicates how the values are chosen to build the two groups for the splitting rule (only for continuous predictors). Values are chosen using deciles (\code{nsplit_option}="quantile") or randomly (\code{nsplit_option}="sample"). Default value is "quantile".
 #' @param cause (Only with competing events) Number indicates the event of interest.
-#' @param ncores Number of cores used to grow trees in parallel. If `NULL` (default), the parallel backend set with `future::plan()` is used or, when no backend has been set, all available cores but one (`future::availableCores(omit = 1)`). Results do not depend on the number of cores.
+#' @param ncores Number of cores used to grow trees in parallel. If `NULL` (default), the parallel backend set with `future::plan()` is used or, when no backend has been set, all available cores but one (`parallelly::availableCores(omit = 1)`). Results do not depend on the number of cores.
 #' @param seed Seed to replicate results. An independent random number stream (L'Ecuyer-CMRG) is derived from `seed` for each tree. The random number generator of the R session is left untouched.
 #' @param verbose A logical controlling the function progress. Default is \code{TRUE}. The progress bar is provided by the `progressr` package and can be customised with `progressr::handlers()`.
 #'

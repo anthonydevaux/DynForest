@@ -207,8 +207,8 @@ plot.dynforest <- function(x, tree = NULL, nodes = NULL, id = NULL, max_tree = N
 
     data.CIF.plot <- do.call(rbind, CIFs_nodes_list)
 
-    g <- ggplot(data.CIF.plot, aes_string(x = "Time", y = "CIF")) +
-      geom_step(aes_string(group = "Cause", color = "Cause")) +
+    g <- ggplot(data.CIF.plot, aes(x = .data$Time, y = .data$CIF)) +
+      geom_step(aes(group = .data$Cause, color = .data$Cause)) +
       facet_wrap(~Node) +
       ylim(0, 1) +
       theme_bw()
@@ -257,8 +257,8 @@ plot.dynforest <- function(x, tree = NULL, nodes = NULL, id = NULL, max_tree = N
       data.CIF.plot <- data.CIF.plot[which(data.CIF.plot$Tree %in% max_tree_id), ]
     }
 
-    g <- ggplot(data.CIF.plot, aes_string(x = "Time", y = "CIF")) +
-      geom_step(aes_string(group = "Cause", color = "Cause")) +
+    g <- ggplot(data.CIF.plot, aes(x = .data$Time, y = .data$CIF)) +
+      geom_step(aes(group = .data$Cause, color = .data$Cause)) +
       facet_wrap(~Tree_Node) +
       ylim(0, 1) +
       theme_bw()
@@ -294,10 +294,10 @@ plot.dynforestvardepth <- function(x, plot_level = c("predictor", "feature"), ..
       return(sum(!is.na(x)))
     })
 
-    g <- ggplot(depth.df, aes_string(x = "var", y = "id_node")) +
-      geom_boxplot(aes_string(fill = "group")) +
+    g <- ggplot(depth.df, aes(x = .data$var, y = .data$id_node)) +
+      geom_boxplot(aes(fill = .data$group)) +
       geom_text(
-        data = depth.nbtree, aes_string(x = "var", label = "id_node"),
+        data = depth.nbtree, aes(x = .data$var, label = .data$id_node),
         y = max(depth.df$id_node, na.rm = TRUE) - 1
       ) +
       scale_x_discrete(limits = rev(unique(depth.df$var)[str_order(unique(depth.df$var))])) +
@@ -319,10 +319,10 @@ plot.dynforestvardepth <- function(x, plot_level = c("predictor", "feature"), ..
 
     depthVar.nbtree <- aggregate(id_node ~ group, data = depthVar.df, FUN = length)
 
-    g <- ggplot(depthVar.df, aes_string(x = "group", y = "id_node")) +
-      geom_boxplot(aes_string(fill = "group")) +
+    g <- ggplot(depthVar.df, aes(x = .data$group, y = .data$id_node)) +
+      geom_boxplot(aes(fill = .data$group)) +
       geom_text(
-        data = depthVar.nbtree, aes_string(x = "group", label = "id_node"),
+        data = depthVar.nbtree, aes(x = .data$group, label = .data$id_node),
         y = max(depthVar.df$id_node, na.rm = TRUE) - 1
       ) +
       scale_x_discrete(limits = rev(unique(depthVar.df$group)[str_order(unique(depthVar.df$group))])) +
@@ -354,7 +354,7 @@ plot.dynforestvimp <- function(x, PCT = FALSE, ordering = TRUE, ...) {
 
   if (ordering) {
     g <- ggplot(vimp.df) +
-      geom_bar(aes_string("var", "vimp"), stat = "identity") +
+      geom_bar(aes(x = .data$var, y = .data$vimp), stat = "identity") +
       scale_x_discrete(limits = vimp.df$var[order(vimp.df$vimp)]) +
       xlab("Predictors") +
       ylab(ifelse(PCT, "% VIMP", "VIMP")) +
@@ -362,7 +362,7 @@ plot.dynforestvimp <- function(x, PCT = FALSE, ordering = TRUE, ...) {
       theme_bw()
   } else {
     g <- ggplot(vimp.df) +
-      geom_bar(aes_string("var", "vimp"), stat = "identity") +
+      geom_bar(aes(x = .data$var, y = .data$vimp), stat = "identity") +
       xlab("Predictors") +
       ylab(ifelse(PCT, "% VIMP", "VIMP")) +
       coord_flip() +
@@ -385,7 +385,7 @@ plot.dynforestgvimp <- function(x, PCT = FALSE, ...) {
   }
 
   g <- ggplot(vimp.df) +
-    geom_bar(aes_string("var", "vimp"), stat = "identity") +
+    geom_bar(aes(x = .data$var, y = .data$vimp), stat = "identity") +
     scale_x_discrete(limits = vimp.df$var[order(vimp.df$vimp)]) +
     xlab("Group of predictors") +
     ylab(ifelse(PCT, "% grouped-VIMP", "grouped-VIMP")) +
@@ -422,7 +422,7 @@ plot.dynforestpred <- function(x, id = NULL, ...) {
     CIF = c(t(data.CIF))
   )
 
-  g <- ggplot(data.CIF.plot, aes_string(x = "Time", y = "CIF")) +
+  g <- ggplot(data.CIF.plot, aes(x = .data$Time, y = .data$CIF)) +
     geom_step(aes(group = id, color = id)) +
     ylim(0, 1) +
     geom_vline(xintercept = x$t0, linetype = "dashed") +

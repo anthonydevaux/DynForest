@@ -18,7 +18,7 @@ Description: Based on random forest principle, 'DynForest' is able to include
     methodology is fully described for a survival outcome in: 
     Devaux, Helmer, Genuer & Proust-Lima (2023) 
     <doi: 10.1177/09622802231206477>.
-Imports: DescTools, cli, cmprsk, future (>= 1.33.0), future.apply (>= 1.11.0), ggplot2, lcmm, methods,
+Imports: DescTools, cli, cmprsk, future (>= 1.33.0), future.apply (>= 1.11.0), ggplot2, lcmm, methods, parallelly,
     pec, prodlim, progressr, stringr, survival
 Depends: R (>= 4.4.0)
 License: LGPL (>= 3)

@@ -3,7 +3,7 @@
 #' @param dynforest_obj dynforest_obj \code{dynforest} object
 #' @param IBS.min (Only with survival outcome) Minimal time to compute the Integrated Brier Score. Default value is set to 0.
 #' @param IBS.max (Only with survival outcome) Maximal time to compute the Integrated Brier Score. Default value is set to the maximal time-to-event found.
-#' @param ncores Number of cores used for parallel computation. If `NULL` (default), the parallel backend set with `future::plan()` is used or, when no backend has been set, all available cores but one (`future::availableCores(omit = 1)`). Results do not depend on the number of cores.
+#' @param ncores Number of cores used for parallel computation. If `NULL` (default), the parallel backend set with `future::plan()` is used or, when no backend has been set, all available cores but one (`parallelly::availableCores(omit = 1)`). Results do not depend on the number of cores.
 #' @param seed Seed used to draw the permutations, to replicate results. The random number generator of the R session is left untouched.
 #'
 #' @importFrom methods is
