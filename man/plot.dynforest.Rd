@@ -112,8 +112,10 @@ res_dyn <- dynforest(
   cause = 2, ncores = 2, seed = 1234
 )
 
-# Plot estimated CIF at nodes 17 and 32
-plot(x = res_dyn, tree = 1, nodes = c(17, 32))
+# Plot estimated CIF in the first two leaves of tree 1
+tree1 <- get_tree(dynforest_obj = res_dyn, tree = 1)
+leaves <- tree1$id_node[tree1$type == "Leaf"]
+plot(x = res_dyn, tree = 1, nodes = leaves[1:2])
 
 # Run var_depth function
 res_varDepth <- compute_vardepth(res_dyn)
