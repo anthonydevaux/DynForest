@@ -60,7 +60,7 @@ test_that("compute_vardepth (competing risks) matches reference", {
 test_that("get_tree and get_treenodes match reference", {
   skip_on_cran()
   res <- fixture_surv_cr()
-  expect_reference(get_tree(res, tree = 1), "surv_cr_get_tree1")
+  expect_tree_reference(get_tree(res, tree = 1), "surv_cr_get_tree1")
   expect_reference(get_treenodes(res, tree = 2), "surv_cr_get_treenodes2")
 })
 

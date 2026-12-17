@@ -11,17 +11,21 @@
 # References depend on the numerical libraries of the machine that produced
 # them (lcmm/BLAS), so these tests are skipped on CRAN.
 #
-# Reference forests (`expect_forest_reference()`) are compared differently,
-# so that the tests pass on every platform (Windows, Linux, macOS):
-# * the split thresholds on random effects come from lcmm::hlme() estimates,
-#   which agree across platforms only up to hlme's convergence tolerance
-#   (e.g. -0.036673040 on Windows and -0.036673042 on Linux), so the
-#   forests are compared with `forest_tolerance` instead of 1e-8. Any change
-#   of the tree structure (split variables, node sizes, leaves) is far larger;
-# * the mixed-model estimates stored in the trees (`model_param`) are left out:
-#   poorly identified ones (e.g. a variance close to 0) can differ by several
-#   percent between platforms. Their use is tested through the predictions,
-#   which are compared at 1e-8.
+# Trees (`expect_forest_reference()`, `expect_tree_reference()`) are compared
+# so that the tests pass on every platform (Windows, Linux, macOS). The
+# random effects come from lcmm::hlme() estimates, which agree across
+# platforms only up to hlme's convergence tolerance, and poorly identified
+# ones much less (e.g. a split threshold of -0.00073 on Windows and -0.00065
+# on Linux, for the same partition of the subjects). So:
+# * the thresholds of the splits on random effects and the mixed-model
+#   estimates stored in the trees (`model_param`) are left out;
+# * everything else is compared with `forest_tolerance`: split variables and
+#   features, thresholds on time-fixed predictors, node sizes and events,
+#   leaves of the subjects and leaf predictions. Any change of the trees
+#   changes these by far more than the tolerance.
+# The estimates are still tested through the predictions (compared at 1e-8),
+# and whole forests are compared exactly on the same machine
+# (test-rng-parallel.R, test-tibble.R).
 
 forest_tolerance <- 1e-4
 
@@ -49,25 +53,42 @@ expect_reference <- function(object, name, tolerance = 1e-8) {
   testthat::expect_equal(object, readRDS(path), tolerance = tolerance)
 }
 
-without_model_param <- function(forest) {
+# Split table of a tree (V_split or get_tree()) without the thresholds of the
+# splits on random effects
+drop_random_effect_thresholds <- function(splits) {
+  splits$threshold[splits$type == "Longitudinal"] <- NA
+  splits
+}
+
+cross_platform_forest <- function(forest) {
   forest$trees <- lapply(forest$trees, function(tree) {
     tree$model_param <- NULL
+    tree$V_split <- drop_random_effect_thresholds(tree$V_split)
     tree
   })
   forest
 }
 
-expect_forest_reference <- function(forest, name) {
-  object <- canon_forest(forest)
+# Compare `prepare(object)` with `prepare(reference)`. The reference file
+# itself keeps the full object.
+expect_portable_reference <- function(object, name, prepare) {
   path <- ref_path(name)
   update <- identical(tolower(Sys.getenv("DYNFOREST_UPDATE_REFS")), "true")
   if (update || !file.exists(path)) {
-    return(expect_reference(object, name)) # the full forest is saved
+    return(expect_reference(object, name))
   }
   testthat::expect_equal(
-    without_model_param(object), without_model_param(readRDS(path)),
+    prepare(object), prepare(readRDS(path)),
     tolerance = forest_tolerance
   )
+}
+
+expect_forest_reference <- function(forest, name) {
+  expect_portable_reference(canon_forest(forest), name, cross_platform_forest)
+}
+
+expect_tree_reference <- function(tree, name) {
+  expect_portable_reference(tree, name, drop_random_effect_thresholds)
 }
 
 # Parallel code in DynForest starts PSOCK workers that load the *installed*
