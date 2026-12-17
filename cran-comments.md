@@ -1,11 +1,11 @@
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
+0 errors | 0 warnings | 0 notes (win-builder, R devel)
 
-* The note concerns the elapsed time of the \donttest examples. Each one
-  grows a small random forest in parallel (`ncores = 2`): most of the
-  elapsed time is spent starting the parallel workers, and the CPU time is
-  under 3 seconds per example.
+* With `--run-donttest`, a note reports the elapsed time of the \donttest
+  examples. Each one grows a small random forest in parallel
+  (`ncores = 2`): most of the elapsed time is spent starting the parallel
+  workers, and the CPU time is under 3 seconds per example.
 
 ## Test environments
 
