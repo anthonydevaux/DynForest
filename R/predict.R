@@ -1,9 +1,9 @@
 #' Prediction using dynamic random forests
 #'
 #' @param object \code{dynforest} object containing the dynamic random forest used on train data
-#' @param timeData A data.frame containing the id and time measurements variables and the time-dependent predictors.
-#' @param fixedData A data.frame containing the id variable and the time-fixed predictors. Non-continuous variables should be characterized as factor.
-#' @param idVar A character indicating the name of variable to identify the subjects
+#' @param timeData A data.frame (or tibble) containing the id and time measurements variables and the time-dependent predictors.
+#' @param fixedData A data.frame (or tibble) containing the id variable and the time-fixed predictors. Non-continuous variables should be characterized as factor or character.
+#' @param idVar A character indicating the name of variable to identify the subjects. Identifiers can be numeric, character or factor, with the same type in `timeData` and `fixedData`.
 #' @param timeVar A character indicating the name of time variable
 #' @param t0 Landmark time for dynamic prediction. If t0=NULL, the function computes the predicted probability of event at any time from 0 using all the available information at all times. Else, the function computes the predicted probability of event from t0 using all the available information before t0.
 #'
@@ -109,9 +109,9 @@ predict.dynforest <- function(object,
     ))
   }
 
-  # tibbles are converted to data frames
-  if (!is.null(timeData)) timeData <- as.data.frame(timeData)
-  if (!is.null(fixedData)) fixedData <- as.data.frame(fixedData)
+  # tibbles are converted to data frames and factor identifiers to character
+  timeData <- standardise_data(timeData, idVar)
+  fixedData <- standardise_data(fixedData, idVar)
 
   # checking function
   checking(

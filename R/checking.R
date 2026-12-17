@@ -92,12 +92,7 @@ checking <- function(dynforest_obj = NULL,
       }
     }
 
-    if (!inherits(timeData[, idVar], c("numeric", "integer"))) {
-      cli_abort(c(
-        "{.var idVar} column in {.var timeData} must be a numeric or integer object",
-        "x" = "You've supplied a {.cls {class(timeData[,idVar])}} object"
-      ))
-    }
+    check_id_column(timeData[, idVar], "timeData")
 
     if (!inherits(timeData[, timeVar], c("numeric", "integer"))) {
       cli_abort(c(
@@ -131,12 +126,7 @@ checking <- function(dynforest_obj = NULL,
       ))
     }
 
-    if (!inherits(fixedData[, idVar], c("numeric", "integer"))) {
-      cli_abort(c(
-        "{.var idVar} column in {.var fixedData} must be a numeric or integer object",
-        "x" = "You've supplied a {.cls {class(fixedData[,idVar])}} object"
-      ))
-    }
+    check_id_column(fixedData[, idVar], "fixedData")
 
     if (any(duplicated(fixedData[, idVar]))) {
       cli_abort(c(
@@ -144,6 +134,14 @@ checking <- function(dynforest_obj = NULL,
       ))
     }
   }
+
+  # identifiers must have the same type in all the datasets
+  has_Y_id <- is.null(dynforest_obj) && is.data.frame(Y$Y) && idVar %in% colnames(Y$Y)
+  check_id_types(
+    timeData = if (!is.null(timeData)) timeData[, idVar],
+    fixedData = if (!is.null(fixedData)) fixedData[, idVar],
+    `Y$Y` = if (has_Y_id) Y$Y[, idVar]
+  )
 
   # Y checking
   if (is.null(dynforest_obj)) {
@@ -168,12 +166,7 @@ checking <- function(dynforest_obj = NULL,
           "Can't find column {.var idVar} in {.var Y$Y}"
         ))
       }
-      if (!inherits(Y$Y[, idVar], c("numeric", "integer"))) {
-        cli_abort(c(
-          "{.var idVar} column in {.var Y$Y} must be a numeric or integer object",
-          "x" = "You've supplied a {.cls {class(Y$Y[,idVar])}} object"
-        ))
-      }
+      check_id_column(Y$Y[, idVar], "Y$Y")
       if (any(duplicated(Y$Y[, idVar]))) {
         cli_abort(c(
           "Each {.var idVar} identifier in {.var Y$Y} must be unique"
@@ -193,14 +186,14 @@ checking <- function(dynforest_obj = NULL,
         }
       }
       if (!is.null(fixedData)) {
-        if (length(fixedData[, idVar]) != length(unique(Y$Y[, idVar]))) {
+        if (!same_subjects(fixedData[, idVar], Y$Y[, idVar])) {
           cli_abort(c(
             "{.var fixedData} and {.var Y$Y} must contain the same subjects"
           ))
         }
       }
       if (!is.null(timeData)) {
-        if (length(unique(timeData[, idVar])) != length(unique(Y$Y[, idVar]))) {
+        if (!same_subjects(timeData[, idVar], Y$Y[, idVar])) {
           cli_abort(c(
             "{.var timeData} and {.var Y$Y} must contain the same subjects"
           ))
@@ -215,6 +208,61 @@ checking <- function(dynforest_obj = NULL,
   if (mtry_max < mtry) {
     cli_abort(c(
       "{.var mtry} can't be higher than the maximum allowed ({mtry_max})"
+    ))
+  }
+}
+
+#' Check the column of subject identifiers
+#'
+#' Identifiers can be numeric, integer or character (factors are converted
+#' to character beforehand, see `standardise_ids()`).
+#'
+#' @param id Column of identifiers.
+#' @param data_name Name of the dataset, for the error message.
+#'
+#' @keywords internal
+#' @noRd
+check_id_column <- function(id, data_name) {
+  if (!(is.numeric(id) || is.character(id))) {
+    cli_abort(c(
+      "{.var idVar} column in {.var {data_name}} must be numeric, integer, character or factor",
+      "x" = "You've supplied a {.cls {class(id)}} object"
+    ))
+  }
+  if (anyNA(id)) {
+    cli_abort("{.var idVar} column in {.var {data_name}} can't contain missing values")
+  }
+}
+
+#' Do two columns of identifiers contain the same subjects?
+#'
+#' @param id1,id2 Columns of identifiers.
+#'
+#' @keywords internal
+#' @noRd
+same_subjects <- function(id1, id2) {
+  setequal(unique(id1), unique(id2))
+}
+
+#' Check that the identifiers of all the datasets have the same type
+#'
+#' Numeric identifiers in one dataset and character identifiers in another
+#' would be matched through their text representation (e.g. `1` and `"01"`
+#' would not match), so the types must agree.
+#'
+#' @param ... Columns of identifiers (`NULL` for missing datasets), named
+#'   after their dataset.
+#'
+#' @keywords internal
+#' @noRd
+check_id_types <- function(...) {
+  ids <- Filter(Negate(is.null), list(...))
+  is_text <- vapply(ids, is.character, logical(1))
+  if (any(is_text) && !all(is_text)) {
+    cli_abort(c(
+      "{.var idVar} columns must all be numeric or all be character/factor",
+      "i" = "Character or factor in: {.var {names(ids)[is_text]}}",
+      "i" = "Numeric in: {.var {names(ids)[!is_text]}}"
     ))
   }
 }

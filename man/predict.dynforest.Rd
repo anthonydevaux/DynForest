@@ -17,11 +17,11 @@
 \arguments{
 \item{object}{\code{dynforest} object containing the dynamic random forest used on train data}
 
-\item{timeData}{A data.frame containing the id and time measurements variables and the time-dependent predictors.}
+\item{timeData}{A data.frame (or tibble) containing the id and time measurements variables and the time-dependent predictors.}
 
-\item{fixedData}{A data.frame containing the id variable and the time-fixed predictors. Non-continuous variables should be characterized as factor.}
+\item{fixedData}{A data.frame (or tibble) containing the id variable and the time-fixed predictors. Non-continuous variables should be characterized as factor or character.}
 
-\item{idVar}{A character indicating the name of variable to identify the subjects}
+\item{idVar}{A character indicating the name of variable to identify the subjects. Identifiers can be numeric, character or factor, with the same type in \code{timeData} and \code{fixedData}.}
 
 \item{timeVar}{A character indicating the name of time variable}
 

@@ -2,9 +2,9 @@
 #'
 #' Build a random forest using multivariate longitudinal endogenous covariates
 #'
-#' @param timeData A data.frame containing the id and time measurements variables and the time-dependent predictors.
-#' @param fixedData A data.frame containing the id variable and the time-fixed predictors. Categorical variables should be characterized as factor.
-#' @param idVar A character indicating the name of variable to identify the subjects
+#' @param timeData A data.frame (or tibble) containing the id and time measurements variables and the time-dependent predictors.
+#' @param fixedData A data.frame (or tibble) containing the id variable and the time-fixed predictors. Categorical variables should be characterized as factor or character.
+#' @param idVar A character indicating the name of variable to identify the subjects. Identifiers can be numeric, character or factor, with the same type in all the datasets.
 #' @param timeVar A character indicating the name of time variable
 #' @param timeVarModel A list for each time-dependent predictors containing a list of formula for fixed and random part from the mixed model
 #' @param Y A list of output which should contain: \code{type} defines the nature of the outcome, can be "\code{surv}", "\code{numeric}" or "\code{factor}"; .
@@ -139,10 +139,10 @@ dynforest <- function(timeData = NULL, fixedData = NULL,
                       verbose = TRUE) {
   start_time <- Sys.time()
 
-  # tibbles are converted to data frames
-  if (!is.null(timeData)) timeData <- as.data.frame(timeData)
-  if (!is.null(fixedData)) fixedData <- as.data.frame(fixedData)
-  if (!is.null(Y$Y)) Y$Y <- as.data.frame(Y$Y)
+  # tibbles are converted to data frames and factor identifiers to character
+  timeData <- standardise_data(timeData, idVar)
+  fixedData <- standardise_data(fixedData, idVar)
+  if (!is.null(Y$Y)) Y$Y <- standardise_data(Y$Y, idVar)
 
   if (is.null(mtry)) {
     n_time_dep <- if (!is.null(timeData)) ncol(timeData) - 2 else 0

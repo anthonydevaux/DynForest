@@ -69,7 +69,7 @@ res_dyn <- dynforest(timeData = timeData_train,
                      timeVar = "time", idVar = "id", 
                      timeVarModel = timeVarModel,
                      mtry = 10, Y = Y, 
-                     ncores = 7, seed = 1234)
+                     seed = 1234)
 ```
 
 ## Out-Of-Bag error
@@ -109,8 +109,8 @@ Out-of-bag error based on Mean square error
 	Out-of-bag error: 4.3728 
 ---------------- 
 Computation time 
-	Number of cores used: 7 
-	Time difference of 12.1129 mins
+	Number of cores used: 15 
+	Time difference of 6.176523 mins
 ---------------- 
 ```
 

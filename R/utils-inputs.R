@@ -60,3 +60,25 @@ fixed_inputs <- function(fixedData, idVar) {
     Factor = make_input("Factor", is_factor)
   )
 }
+
+#' Standardise the input data
+#'
+#' Tibbles are converted to data frames and factor identifiers to character,
+#' so that identifiers can be numeric, integer, character or factor.
+#'
+#' @param data A data frame or tibble, or `NULL`.
+#' @param idVar Name of the identifier variable.
+#'
+#' @keywords internal
+#' @noRd
+standardise_data <- function(data, idVar) {
+  if (is.null(data)) {
+    return(NULL)
+  }
+  data <- as.data.frame(data)
+  valid_id <- tryCatch(is.character(idVar) && length(idVar) == 1, error = function(e) FALSE)
+  if (valid_id && is.factor(data[[idVar]])) {
+    data[[idVar]] <- as.character(data[[idVar]])
+  }
+  data
+}

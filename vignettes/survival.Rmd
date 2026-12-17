@@ -84,7 +84,7 @@ res_dyn <- dynforest(timeData = timeData_train,
                      timeVar = "time", idVar = "id", 
                      timeVarModel = timeVarModel, Y = Y,
                      ntree = 200, mtry = 3, nodesize = 2, minsplit = 3,
-                     cause = 2, ncores = 7, seed = 1234)
+                     cause = 2, seed = 1234)
 ```
 
 In a survival context with multiple events, it is necessary to specify the event of interest with the argument `cause.` We thus fixed `cause` = 2 to specify the event of interest (i.e., the death event). For the hyperparameters, we arbitrarily chose `mtry` = 3, `nodesize` = 2 and `minsplit` = 3 and we will discuss this point in section 4.8.
@@ -114,13 +114,13 @@ Tuning parameters
 ---------------- 
 dynforest summary 
 	Average depth per tree: 6.61
-	Average number of leaves per tree: 27.9
+	Average number of leaves per tree: 27.91
 	Average number of subjects per leaf: 4.76
 	Average number of events of interest per leaf: 1.94
 ----------------
 Computation time
-	Number of cores used: 7
-	Time difference of 4.314042 mins
+	Number of cores used: 15
+	Time difference of 2.153537 mins
 ---------------- 
 ```
 
@@ -145,25 +145,25 @@ head(get_tree(dynforest_obj = res_dyn, tree = 1))
 tail(get_tree(dynforest_obj = res_dyn, tree = 1))
 
            type id_node var_split feature threshold N Nevent depth
-52         Leaf     230        NA      NA        NA 2      2     8
-53         Leaf     231        NA      NA        NA 2      2     8
-54 Longitudinal     456         4       2 0.1631562 6      4     9
-55         Leaf     457        NA      NA        NA 8      1     9
-56         Leaf     912        NA      NA        NA 4      2    10
-57         Leaf     913        NA      NA        NA 2      2    10
+52         Leaf     226        NA      NA        NA 2      2     8
+53         Leaf     227        NA      NA        NA 2      2     8
+54         Leaf     448        NA      NA        NA 8      1     9
+55 Longitudinal     449         4       2 0.1631562 6      4     9
+56         Leaf     898        NA      NA        NA 4      2    10
+57         Leaf     899        NA      NA        NA 2      2    10
 ```
 
 
-\noindent Looking at the head of `get_tree()` function output, we see that subjects were split at node 1 (`id_node`) using the first random-effect (`feature` = 1) of the third `Longitudinal` predictor (`var_split` = 3) with `threshold` = -0.1933. `var_split` = 3 corresponds to `albumin`, so subjects at node 1 with `albumin` values below to -0.1933 are assigned in node 2, otherwise in node 3. The last rows of random forest given by the tail of `get_tree()` function output provide the leaves descriptions. For instance, row 56, 4 subjects are included in leaf 912, and 2 subjects have the event of interest.
+\noindent Looking at the head of `get_tree()` function output, we see that subjects were split at node 1 (`id_node`) using the first random-effect (`feature` = 1) of the third `Longitudinal` predictor (`var_split` = 3) with `threshold` = -0.1933. `var_split` = 3 corresponds to `albumin`, so subjects at node 1 with `albumin` values below to -0.1933 are assigned in node 2, otherwise in node 3. The last rows of random forest given by the tail of `get_tree()` function output provide the leaves descriptions. For instance, row 56, 4 subjects are included in leaf 898, and 2 subjects have the event of interest.
 
 
-Estimated cumulative incidence function (CIF) which in each leaf of a tree can be displayed using `plot()` function. For instance, the CIF of the cause of interest for leaf 912 in the tree 1 can be displayed using the following code:
+Estimated cumulative incidence function (CIF) which in each leaf of a tree can be displayed using `plot()` function. For instance, the CIF of the cause of interest for leaf 898 in the tree 1 can be displayed using the following code:
 
 ```{r, eval = FALSE, echo = TRUE}
-plot(res_dyn, tree = 1, nodes = 912)
+plot(res_dyn, tree = 1, nodes = 898)
 ```
 
-```{r, fig.cap = "Figure 1: Estimated cumulative incidence functions in tree 1 and node 912.", eval = TRUE, echo = FALSE, out.width="70%"}
+```{r, fig.cap = "Figure 1: Estimated cumulative incidence functions in tree 1 and node 898.", eval = TRUE, echo = FALSE, out.width="70%"}
 knitr::include_graphics("Figures/DynForestR_surv_CIF.png")
 ```
 
@@ -193,7 +193,7 @@ res_dyn_OOB <- compute_ooberror(dynforest_obj = res_dyn)
 ```{r, eval = FALSE, echo = TRUE}
 res_dyn_OOB
 
-[1] 0.1247598
+[1] 0.1247302
 ```
 
 We obtain an IBS of 0.125 computed from time 0 to the maximum event time. The time range can be modified using `IBS.min` and `IBS.max` arguments to define the minimum and maximum, respectively. To maximize the prediction ability of the random forest, the hyperparameters can be tuned, that is chosen as those that minimize the OOB error (see section 4.8).
@@ -286,7 +286,7 @@ res_dyn_max <- dynforest(timeData = timeData_train,
                          timeVar = "time", idVar = "id", 
                          timeVarModel = timeVarModel, Y = Y,
                          ntree = 200, mtry = 7, nodesize = 2, minsplit = 3, 
-                         cause = 2, ncores = 7, seed = 1234)
+                         cause = 2, seed = 1234)
 ```
 
 ```{r, echo = TRUE, eval = FALSE, fig.show='hide'}
@@ -304,7 +304,7 @@ knitr::include_graphics("Figures/DynForestR_surv_mindepth.png")
 ```
 
 
-In our example, we ran a random forest with mtry hyperparameter set to its maximum (i.e., `mtry` = 7) and we computed the minimal depth on this random forest. We observe that `serBilir`, `albumin` and `age` have the lowest minimal depth, indicating these predictors are used to split the subjects at early stages in all the 200 trees (Figure 5A). The minimal depth level by feature (Figure 5B) provides more advanced details about the tree building process. For instance, we can see that the random-effects of `serBilir` (indicating by bi0 and bi1 in the graph) are the earliest features used on 199 and 192 out of 200 trees, respectively.
+In our example, we ran a random forest with mtry hyperparameter set to its maximum (i.e., `mtry` = 7) and we computed the minimal depth on this random forest. We observe that `serBilir`, `albumin` and `age` have the lowest minimal depth, indicating these predictors are used to split the subjects at early stages in all the 200 trees (Figure 5A). The minimal depth level by feature (Figure 5B) provides more advanced details about the tree building process. For instance, we can see that the random-effects of `serBilir` (indicating by bi0 and bi1 in the graph) are the earliest features used on 200 and 185 out of 200 trees, respectively.
 
 ## Guidelines to tune the hyperparameters
 
@@ -318,7 +318,7 @@ In the illustration, we tuned `mtry` for every possible values (1 to 7). Figure 
 knitr::include_graphics("Figures/DynForestR_surv_mtrytuned.png")
 ```
 
-We can see on this figure large OOB error difference according to `mtry` hyperparameter. In particular, we observe the worst predictive performance for `mtry` = 1. The minimum OOB error value is obtained for `mtry` = 6 although differences from `mtry` = 3 to `mtry` = 7 seem relatively minimal. Moreover, larger `mtry` value have a significant impact on the computation time. Using 7 cores in this example, `dynforest()` function has been executed in 1.8, 3.4, 4.3, 5.5, 6.5, 7.6 and 8.8 minutes, for `mtry` values ranging from 1 to 7, respectively. The number of subjects, time measurements, trees and their depths may also contribute to larger computation time. This graph reflects how crucial it is to carefully tune this hyperparameter.
+We can see on this figure large OOB error difference according to `mtry` hyperparameter. In particular, we observe the worst predictive performance for `mtry` = 1. The minimum OOB error value is obtained for `mtry` = 6 although differences from `mtry` = 3 to `mtry` = 7 seem relatively minimal. Moreover, larger `mtry` value have a significant impact on the computation time. Using all available cores but one (default `ncores = NULL`, here 15 cores), `dynforest()` function has been executed in 1.1, 1.7, 2.2, 2.5, 3.0, 3.5 and 3.8 minutes, for `mtry` values ranging from 1 to 7, respectively (computation times depend on the machine and on the number of cores). The number of subjects, time measurements, trees and their depths may also contribute to larger computation time. This graph reflects how crucial it is to carefully tune this hyperparameter.
 
 ## References
 

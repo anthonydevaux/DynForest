@@ -1,5 +1,8 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
+
+# DynForest <img src="man/figures/logo.png" align="right" height="139" alt="DynForest logo" />
+
 <!-- badges: start -->
 
 [![CRAN
@@ -30,14 +33,14 @@ a survival outcome in the paper:
 
 ## Installation
 
-`DynForest` package version 1.2.0 could be install from the
+The released version of `DynForest` can be installed from
 [CRAN](https://cran.r-project.org/package=DynForest) with:
 
 ``` r
 install.packages("DynForest")
 ```
 
-Development version of `DynForest` is also available from
+The latest version of `DynForest` (1.3.0) is available from
 [GitHub](https://github.com/anthonydevaux/DynForest) with:
 
 ``` r
@@ -45,15 +48,25 @@ Development version of `DynForest` is also available from
 devtools::install_github("anthonydevaux/DynForest")
 ```
 
+Version 1.3.0 brings, among others (see [NEWS](NEWS.md) for details):
+
+- results that are reproducible whatever the number of cores, with one
+  random number stream per tree derived from `seed`. Forests grown with
+  a given `seed` therefore differ from those of previous versions;
+- parallel computation based on the
+  [`future`](https://future.futureverse.org/) framework, which can run
+  on several machines or HPC clusters;
+- faster survival forests, with the splitting tests computed for all the
+  candidate splits of a node at once;
+- several bug fixes, in particular in the computation of the out-of-bag
+  error and the variable importance.
+
 ## Quick example with survival outcome
 
 ### Manage data
 
 ``` r
 library(DynForest)
-#> Registered S3 method overwritten by 'cmprsk':
-#>   method      from
-#>   plot.cuminc lcmm
 data(pbc2)
 
 # Get Gaussian distribution for longitudinal predictors
@@ -96,7 +109,7 @@ res_dyn <- dynforest(timeData = timeData, fixedData = fixedData,
                      timeVar = "time", idVar = "id",
                      timeVarModel = timeVarModel, Y = Y,
                      ntree = 50, nodesize = 5, minsplit = 5,
-                     cause = 2, ncores = 15, seed = 1234)
+                     cause = 2, seed = 1234)
 ```
 
 ### Get summary
@@ -122,13 +135,29 @@ summary(res_dyn)
 #> ---------------- 
 #> ---------------- 
 #> dynforest summary 
-#>  Average depth per tree: 5.94 
-#>  Average number of leaves per tree: 20.44 
-#>  Average number of subjects per leaf: 9.67 
-#>  Average number of events of interest per leaf: 4.34 
+#>  Average depth per tree: 6.1 
+#>  Average number of leaves per tree: 20.28 
+#>  Average number of subjects per leaf: 9.8 
+#>  Average number of events of interest per leaf: 4.4 
 #> ---------------- 
 #> Computation time 
 #>  Number of cores used: 15 
-#>  Time difference of 37.05251 secs
+#>  Time difference of 52.00753 secs
 #> ----------------
 ```
+
+## Parallel computation
+
+By default (`ncores = NULL`), `dynforest()`, `compute_ooberror()`,
+`compute_vimp()` and `compute_gvimp()` use all the available cores but
+one. The number of cores can be set with the `ncores` argument, or any
+parallel backend can be set with `future::plan()` (several local
+processes as below, or a cluster of machines with `future::cluster`):
+
+``` r
+future::plan(future::multisession, workers = 4)
+res_dyn <- dynforest(...) # ncores = NULL (default) uses this plan
+```
+
+Results only depend on `seed`, not on the number of cores or on the
+backend.

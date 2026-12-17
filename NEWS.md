@@ -2,78 +2,28 @@
 
 ## Breaking changes
 
-*   Random number generation now uses one independent L'Ecuyer-CMRG stream per
-    tree, derived from `seed`. Results are reproducible whatever the number of
-    cores, but forests grown with a given `seed` differ from those of
-    previous versions. `seed = 0` no longer gives identical trees.
-*   Forests grown with previous versions can still be used with all the
-    functions of the package. Their predictions can differ slightly for
-    subjects reaching a node split on a random effect estimated at (nearly)
-    zero variance: such splits are on floating-point noise (see Bug fixes),
-    so a new subject could be sent either way.
+*   Each tree now has its own random number stream derived from `seed`:
+    results no longer depend on the number of cores, but differ from previous
+    versions. Forests grown with previous versions can still be used.
 
-## Performance
+## New features
 
-*   With a survival outcome, the splitting tests (Fine & Gray test for
-    competing events, log-rank test otherwise) are now computed by
-    `DynForest` for all the candidate partitions of a node at once, instead
-    of one call to `cmprsk::crr()` or `survival::survdiff()` per partition.
-    They give the same statistics (to rounding), and the Fine & Gray part of
-    tree building is about 6 times faster. `cmprsk` is no longer a
-    dependency.
-*   Candidate splits whose impurities are equal up to rounding errors are now
-    always resolved in favour of the first candidate. Previously, the choice
-    between such splits (e.g. the same partition obtained from two
-    predictors) depended on the last bits of the statistic, so a few nodes of
-    survival forests may differ from previous versions.
-
-## Parallel computation
-
-*   Parallel computation now relies on the `future` framework (`future.apply`)
-    instead of `parallel`/`doParallel`/`foreach`/`doRNG`/`pbapply`. Any
-    `future::plan()` can be used (several machines, HPC schedulers...).
-*   `ncores = NULL` (default) uses the backend set with `future::plan()`, or
-    all available cores but one (`parallelly::availableCores(omit = 1)`, which
-    respects scheduler limits) when no backend has been set.
-*   `compute_vimp()` and `compute_gvimp()` now evaluate all (predictor x tree)
-    combinations in a single parallel call, so all cores are used whatever
-    the number of predictors.
-*   Worker processes are always shut down, even when an error occurs.
-*   The progress bar of `dynforest()` is now provided by `progressr`.
+*   Parallel computation now relies on the `future` framework, and uses all
+    available cores but one by default.
+*   Faster survival forests.
+*   Subject identifiers can now be character or factor (e.g. `"P001"`), and
+    tidyverse inputs (tibbles, grouped tibbles, character columns) are
+    supported.
 
 ## Bug fixes
 
-*   `compute_ooberror()` failed, and `compute_vimp()`/`compute_gvimp()` computed
-    an invalid error, when an out-of-bag subject fell in a leaf without any
-    event of the cause of interest. The cumulative incidence of that cause is
-    now 0 in such leaves, as in `predict()`.
-*   Subjects whose value equals a split threshold are now sent to the same
-    child node as when the tree was grown (left child, `x <= threshold`).
-    Previously, `predict()`, `compute_ooberror()`, `compute_vimp()` and
-    `compute_gvimp()` used `x < threshold`, and thresholds were rounded to 15
-    significant digits, so such subjects could reach another leaf. This
-    changes results slightly, mainly with `nsplit_option = "sample"`.
-*   Random effects whose variance is estimated at (nearly) zero at a node are
-    no longer candidate splitting features: all subjects then have the same
-    random effect up to floating-point noise, and the tree used to split on
-    that noise.
-*   `dynforest()` failed with mixed models including a single random effect
-    (e.g. `random = ~ 1`).
-*   `get_tree()`, `get_treenodes()` and `plot()` rejected integer tree and node
-    identifiers (e.g. `tree = 1L`).
-*   Fixed the code of the regression vignette (unnamed `timeVarModel`) and of
-    the classification vignette (`compute_vimp()` called on a
-    `compute_ooberror()` object), and updated all vignette outputs.
-
-## Minor changes
-
-*   DynForest functions no longer modify the random number generator state of
-    the R session.
-*   Trees no longer store a copy of the outcome, making `dynforest` objects
-    smaller and faster to send to parallel workers.
-*   `plot()` no longer uses the deprecated `ggplot2::aes_string()`.
-*   Added a regression test suite (`tests/testthat`, run with
-    `Rscript dev/run_tests.R`).
+*   `compute_ooberror()`, `compute_vimp()` and `compute_gvimp()` with leaves
+    without event of interest.
+*   Subjects equal to a split threshold in `predict()` and related functions.
+*   Splits on random effects with (nearly) zero variance.
+*   Mixed models with a single random effect.
+*   Integer identifiers in `get_tree()`, `get_treenodes()` and `plot()`.
+*   Code of the regression and classification vignettes.
 
 # DynForest 1.2.1
 
@@ -81,7 +31,7 @@
 
 *   Fixed bug when `tibble` object is defined in `timeData`, `fixedData` or `Y$Y`.
 
-# DynForest 1.2.0 (CRAN version)
+# DynForest 1.2.0
 
 ## Breaking changes
 
