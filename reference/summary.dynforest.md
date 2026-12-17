@@ -129,7 +129,7 @@ summary(object = res_dyn_OOB)
 #> ---------------- 
 #> Computation time 
 #>  Number of cores used: 2 
-#>  Time difference of 24.14396 secs
+#>  Time difference of 24.77161 secs
 #> ---------------- 
 # }
 ```
