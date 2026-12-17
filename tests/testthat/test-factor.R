@@ -4,7 +4,7 @@ test_that("dynforest (factor) matches reference", {
   skip_on_cran()
   res <- fixture_factor()
   expect_s3_class(res, "dynforest")
-  expect_reference(canon_forest(res), "factor_forest")
+  expect_forest_reference(res, "factor_forest")
 })
 
 test_that("compute_ooberror (factor) matches reference", {

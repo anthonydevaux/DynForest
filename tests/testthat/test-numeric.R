@@ -4,7 +4,7 @@ test_that("dynforest (numeric) matches reference", {
   skip_on_cran()
   res <- fixture_numeric()
   expect_s3_class(res, "dynforest")
-  expect_reference(canon_forest(res), "numeric_forest")
+  expect_forest_reference(res, "numeric_forest")
 })
 
 test_that("compute_ooberror (numeric) matches reference", {

@@ -25,7 +25,7 @@ License: LGPL (>= 3)
 LazyData: true
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-URL: https://github.com/anthonydevaux/DynForest
+URL: https://anthonydevaux.github.io/DynForest/, https://github.com/anthonydevaux/DynForest
 BugReports: https://github.com/anthonydevaux/DynForest/issues
 Suggests: 
     cmprsk,

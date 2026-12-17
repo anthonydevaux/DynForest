@@ -1,0 +1,46 @@
+url: https://anthonydevaux.github.io/DynForest/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [reference, articles, news]
+    right: [search, github]
+
+articles:
+- title: Getting started
+  contents:
+  - introduction
+  - overview
+- title: Examples by type of outcome
+  contents:
+  - survival
+  - classification
+  - regression
+
+reference:
+- title: Grow a random forest
+  contents:
+  - dynforest
+- title: Predict and evaluate
+  contents:
+  - predict.dynforest
+  - compute_ooberror
+- title: Interpret
+  contents:
+  - compute_vimp
+  - compute_gvimp
+  - compute_vardepth
+  - get_tree
+  - get_treenodes
+- title: Display results
+  contents:
+  - plot.dynforest
+  - print.dynforest
+  - summary.dynforest
+- title: Datasets
+  contents:
+  - pbc2
+  - data_simu1
+  - data_simu2

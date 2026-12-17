@@ -10,6 +10,20 @@
 #
 # References depend on the numerical libraries of the machine that produced
 # them (lcmm/BLAS), so these tests are skipped on CRAN.
+#
+# Reference forests (`expect_forest_reference()`) are compared differently,
+# so that the tests pass on every platform (Windows, Linux, macOS):
+# * the split thresholds on random effects come from lcmm::hlme() estimates,
+#   which agree across platforms only up to hlme's convergence tolerance
+#   (e.g. -0.036673040 on Windows and -0.036673042 on Linux), so the
+#   forests are compared with `forest_tolerance` instead of 1e-8. Any change
+#   of the tree structure (split variables, node sizes, leaves) is far larger;
+# * the mixed-model estimates stored in the trees (`model_param`) are left out:
+#   poorly identified ones (e.g. a variance close to 0) can differ by several
+#   percent between platforms. Their use is tested through the predictions,
+#   which are compared at 1e-8.
+
+forest_tolerance <- 1e-4
 
 ref_path <- function(name) {
   testthat::test_path("_refs", paste0(name, ".rds"))
@@ -33,6 +47,27 @@ expect_reference <- function(object, name, tolerance = 1e-8) {
   }
 
   testthat::expect_equal(object, readRDS(path), tolerance = tolerance)
+}
+
+without_model_param <- function(forest) {
+  forest$trees <- lapply(forest$trees, function(tree) {
+    tree$model_param <- NULL
+    tree
+  })
+  forest
+}
+
+expect_forest_reference <- function(forest, name) {
+  object <- canon_forest(forest)
+  path <- ref_path(name)
+  update <- identical(tolower(Sys.getenv("DYNFOREST_UPDATE_REFS")), "true")
+  if (update || !file.exists(path)) {
+    return(expect_reference(object, name)) # the full forest is saved
+  }
+  testthat::expect_equal(
+    without_model_param(object), without_model_param(readRDS(path)),
+    tolerance = forest_tolerance
+  )
 }
 
 # Parallel code in DynForest starts PSOCK workers that load the *installed*

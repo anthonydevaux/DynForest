@@ -6,7 +6,7 @@ test_that("dynforest (single event) matches reference", {
   res <- fixture_surv_single()
   expect_s3_class(res, "dynforest")
   expect_false(res$data$Y$comp)
-  expect_reference(canon_forest(res), "surv_single_forest")
+  expect_forest_reference(res, "surv_single_forest")
 })
 
 test_that("compute_ooberror (single event) matches reference", {

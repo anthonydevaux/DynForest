@@ -5,7 +5,7 @@ test_that("dynforest (competing risks) matches reference", {
   res <- fixture_surv_cr()
   expect_s3_class(res, "dynforest")
   expect_true(res$data$Y$comp)
-  expect_reference(canon_forest(res), "surv_cr_forest")
+  expect_forest_reference(res, "surv_cr_forest")
 })
 
 test_that("forest is identical whatever the number of cores", {
