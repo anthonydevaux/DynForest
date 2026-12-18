@@ -15,7 +15,7 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/anthonydevaux/DynForest/blob/v1.3.0/inst/CITATION)
+[`inst/CITATION`](https://github.com/anthonydevaux/DynForest/blob/master/inst/CITATION)
 
 Anthony Devaux, Catherine Helmer, Robin Genuer, Cécile Proust-Lima
 (2023). “Random survival forests with multivariate longitudinal
