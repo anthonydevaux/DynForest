@@ -2,6 +2,8 @@
 
 ## DynForest 1.3.0
 
+CRAN release: 2026-12-17
+
 ### Breaking changes
 
 - Each tree now has its own random number stream derived from `seed`:
